@@ -1,8 +1,9 @@
 """Read-only scan orchestration. It never creates transactions or trade orders."""
 
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
-from typing import Any, Callable
+from typing import Any
 
 from meme_radar.contracts import ModuleResult
 from meme_radar.modules.ranking import rank_candidates
