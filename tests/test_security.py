@@ -80,3 +80,53 @@ def test_all_clear_observed_checks_are_not_called_guaranteed_safe():
 def test_invalid_percentages_are_rejected(value):
     with pytest.raises(ValueError):
         analyze_security({"top_holder_pct": value})
+
+
+def test_token_2022_unreviewed_extensions_fail_critical_gate():
+    item = analyze_security({
+        "honeypot": False,
+        "sell_enabled": True,
+        "lp_locked": True,
+        "mint_authority_present": False,
+        "freeze_authority_present": False,
+        "top_holder_pct": 2,
+        "deployer_pct": 1,
+        "sell_tax_pct": 0,
+        "token_program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "token_2022_extensions_reviewed": False,
+    }).items[0]
+    assert item["critical_security_passed"] is False
+    assert "token_2022_extensions_reviewed" in item["failed_critical_checks"]
+
+
+def test_token_2022_review_must_be_explicit_before_gate_can_pass():
+    item = analyze_security({
+        "honeypot": False,
+        "sell_enabled": True,
+        "lp_locked": True,
+        "mint_authority_present": False,
+        "freeze_authority_present": False,
+        "top_holder_pct": 2,
+        "deployer_pct": 1,
+        "sell_tax_pct": 0,
+        "token_program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "token_2022_extensions_reviewed": True,
+    }).items[0]
+    assert item["critical_security_passed"] is True
+    assert item["total_checks"] == 9
+
+
+def test_token_2022_missing_extension_review_is_not_assumed_safe():
+    item = analyze_security({
+        "honeypot": False,
+        "sell_enabled": True,
+        "lp_locked": True,
+        "mint_authority_present": False,
+        "freeze_authority_present": False,
+        "top_holder_pct": 2,
+        "deployer_pct": 1,
+        "sell_tax_pct": 0,
+        "token_program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+    }).items[0]
+    assert item["critical_security_passed"] is False
+    assert "token_2022_extensions_reviewed" in item["missing_critical_checks"]
