@@ -19,14 +19,14 @@ def _pubkey(byte):
 
 def _mint_data(mint_authority=True, freeze_authority=False, supply=1_000_000):
     return (
-        (b"\\x01\\x00\\x00\\x00" + _pubkey(1) if mint_authority else b"\\x00\\x00\\x00\\x00" + b"\\x00" * 32)
-        + supply.to_bytes(8, "little") + b"\\x06\\x01"
-        + (b"\\x01\\x00\\x00\\x00" + _pubkey(2) if freeze_authority else b"\\x00\\x00\\x00\\x00" + b"\\x00" * 32)
+        (b"\x01\x00\x00\x00" + _pubkey(1) if mint_authority else b"\x00\x00\x00\x00" + b"\x00" * 32)
+        + supply.to_bytes(8, "little") + b"\x06\x01"
+        + (b"\x01\x00\x00\x00" + _pubkey(2) if freeze_authority else b"\x00\x00\x00\x00" + b"\x00" * 32)
     )
 
 
 def _token_account(owner, amount):
-    return _pubkey(9) + owner + amount.to_bytes(8, "little") + b"\\x00" * 32
+    return _pubkey(9) + owner + amount.to_bytes(8, "little") + b"\x00" * 32
 
 
 def test_reads_mint_authorities_and_aggregates_holders():
