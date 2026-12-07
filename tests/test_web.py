@@ -143,3 +143,14 @@ def test_health_reports_configured_capabilities_without_exposing_secrets(monkeyp
     assert payload["capabilities"]["ai_configured"] is True
     assert payload["capabilities"]["dashboard_auth_configured"] is True
     assert "test-secret" not in str(payload)
+
+
+def test_performance_store_uses_postgres_when_database_url_is_set(monkeypatch):
+    class FakePostgresStore:
+        def __init__(self, database_url):
+            self.database_url = database_url
+
+    monkeypatch.setattr(web, "PostgresPerformanceStore", FakePostgresStore)
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@example.test/db")
+    store = web._performance_store()
+    assert store.database_url == "postgresql://user:pass@example.test/db"
