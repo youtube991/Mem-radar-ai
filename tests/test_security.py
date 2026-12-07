@@ -32,6 +32,34 @@ def test_unlocked_liquidity_and_concentrated_holders_raise_risk():
     assert item["verdict"] in {"elevated_risk", "high_risk"}
 
 
+def test_missing_honeypot_sellability_or_lp_lock_blocks_clear_verdict():
+    base = {
+        "mint_authority_present": False,
+        "freeze_authority_present": False,
+        "top_holder_pct": 3,
+        "deployer_pct": 1,
+        "sell_tax_pct": 0,
+    }
+    for missing_key in ("honeypot", "sell_enabled", "lp_locked"):
+        evidence = {**base, "honeypot": False, "sell_enabled": True, "lp_locked": True}
+        evidence.pop(missing_key)
+        item = analyze_security(evidence).items[0]
+        assert item["verdict"] == "insufficient_data"
+        assert item["critical_security_passed"] is False
+        assert missing_key in item["missing_critical_checks"]
+
+
+def test_unlocked_lp_fails_critical_security_gate():
+    item = analyze_security({
+        "honeypot": False, "sell_enabled": True, "lp_locked": False,
+        "mint_authority_present": False, "freeze_authority_present": False,
+        "top_holder_pct": 3, "deployer_pct": 1, "sell_tax_pct": 0,
+    }).items[0]
+    assert item["critical_security_passed"] is False
+    assert item["lp_locked_confirmed"] is False
+    assert item["verdict"] == "elevated_risk"
+
+
 def test_all_clear_observed_checks_are_not_called_guaranteed_safe():
     result = analyze_security({
         "honeypot": False,
