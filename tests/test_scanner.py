@@ -56,9 +56,13 @@ def test_scan_rejects_unreasonable_limit():
 
 def test_scanner_passes_token_2022_extension_review_into_security_analysis():
     evidence = _security_snapshot({
+        "chain": "solana",
+        "solana_mint_inspection_completed": True,
         "token_program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
         "token_2022_extensions_reviewed": False,
     })
+    assert evidence["chain"] == "solana"
+    assert evidence["solana_mint_inspection_completed"] is True
     assert evidence["token_program"] == "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
     assert evidence["token_2022_extensions_reviewed"] is False
 
