@@ -10,8 +10,8 @@ from meme_radar.modules.ranking import rank_candidates
 from meme_radar.modules.security import analyze_security
 from meme_radar.providers.ai import create_ai_analyzer
 from meme_radar.providers.fourmeme import fetch_token_page
-from meme_radar.providers.honeypot import fetch_honeypot_check
 from meme_radar.providers.geckoterminal import fetch_new_pools
+from meme_radar.providers.honeypot import fetch_honeypot_check
 from meme_radar.providers.jupiter import fetch_recent_tokens
 from meme_radar.providers.pumpfun_rpc import fetch_recent_creations
 from meme_radar.providers.pumpfun_stream_store import fetch_stored_launches
