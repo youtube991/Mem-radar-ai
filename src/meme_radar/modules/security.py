@@ -77,12 +77,12 @@ def analyze_security(
     add("sell_enabled", sell_enabled, 100, sell_enabled is False, "Selling is reported disabled" if sell_enabled is False else "Selling is reported enabled")
 
     mint_authority = evidence.get("mint_authority_present")
-    if mint_authority not in (None, True, False):
+    if mint_authority is not None and type(mint_authority) is not bool:
         raise ValueError("mint_authority_present must be true, false, or null")
     add("mint_authority_present", mint_authority, 15, mint_authority is True, "Mint authority remains active" if mint_authority else "No active mint authority reported")
 
     freeze_authority = evidence.get("freeze_authority_present")
-    if freeze_authority not in (None, True, False):
+    if freeze_authority is not None and type(freeze_authority) is not bool:
         raise ValueError("freeze_authority_present must be true, false, or null")
     add("freeze_authority_present", freeze_authority, 15, freeze_authority is True, "Freeze authority remains active" if freeze_authority else "No active freeze authority reported")
 
