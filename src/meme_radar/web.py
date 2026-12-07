@@ -1,15 +1,32 @@
 """Mobile-first, read-only Meme Radar AI web application."""
 
+import os
 from pathlib import Path
+from secrets import compare_digest
 from threading import Lock
 from time import monotonic
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.responses import HTMLResponse
 
 from meme_radar.scanner import scan_once
 
 app = FastAPI(title="Meme Radar AI", docs_url=None, redoc_url=None)
+_basic = HTTPBasic(auto_error=False)
+
+
+def require_dashboard_password(credentials: HTTPBasicCredentials | None = Depends(_basic)) -> bool:
+    expected = os.getenv("DASHBOARD_PASSWORD")
+    if not expected:
+        return True  # Local development only; configure this secret before public deployment.
+    if credentials is None or not compare_digest(credentials.password, expected):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+            headers={"WWW-Authenticate": "Basic"},
+        )
+    return True
 _scan_lock = Lock()
 _cached_scan: dict | None = None
 _cached_at = 0.0
@@ -18,7 +35,7 @@ PAGE = Path(__file__).parent / "static" / "index.html"
 
 
 @app.get("/", response_class=HTMLResponse)
-def home() -> str:
+def home(_authenticated: bool = Depends(require_dashboard_password)) -> str:
     return PAGE.read_text(encoding="utf-8")
 
 
@@ -28,7 +45,7 @@ def health() -> dict:
 
 
 @app.get("/api/scan")
-def scan() -> dict:
+def scan(_authenticated: bool = Depends(require_dashboard_password)) -> dict:
     global _cached_scan, _cached_at
     now = monotonic()
     if _cached_scan is not None and now - _cached_at < CACHE_SECONDS:
