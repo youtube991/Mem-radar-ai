@@ -59,3 +59,14 @@ def test_scanner_passes_token_2022_extension_review_into_security_analysis():
     })
     assert evidence["token_program"] == "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
     assert evidence["token_2022_extensions_reviewed"] is False
+
+
+def test_scanner_passes_sell_simulation_success_into_security_analysis():
+    evidence = _security_snapshot({
+        "security_evidence": {
+            "sell_enabled": True,
+            "sell_simulation_success": True,
+        }
+    })
+    assert evidence["sell_enabled"] is True
+    assert evidence["sell_simulation_success"] is True
