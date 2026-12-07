@@ -53,6 +53,18 @@ ACCOUNT_ONLY_EXTENSIONS = {
 
 # These extensions can directly affect whether/how tokens can be transferred
 # or sold, or contain opaque transfer logic. They require explicit review.
+# Extensions whose semantic fields are decoded below. Any other recognized
+# mint extension is still reported, but cannot count as a completed review.
+DECODED_MINT_EXTENSIONS = {
+    "transfer_fee_config",
+    "mint_close_authority",
+    "default_account_state",
+    "non_transferable",
+    "permanent_delegate",
+    "transfer_hook",
+    "pausable_config",
+}
+
 SENSITIVE_EXTENSIONS = {
     "transfer_fee_config",
     "confidential_transfer_mint",
@@ -146,6 +158,7 @@ def decode_mint_extensions(data: bytes) -> dict[str, Any]:
         "extension_names": [],
         "unknown_extension_types": [],
         "sensitive_extensions": [],
+        "unsupported_extensions": [],
         "transfer_fee_config": None,
         "default_account_state": None,
         "non_transferable": False,
@@ -168,6 +181,7 @@ def decode_mint_extensions(data: bytes) -> dict[str, Any]:
     names: list[str] = []
     unknown: list[int] = []
     sensitive: list[str] = []
+    unsupported: list[str] = []
 
     for extension_type, value in entries:
         name = EXTENSION_NAMES.get(extension_type)
@@ -175,6 +189,8 @@ def decode_mint_extensions(data: bytes) -> dict[str, Any]:
             unknown.append(extension_type)
             continue
         names.append(name)
+        if name not in DECODED_MINT_EXTENSIONS and name not in ACCOUNT_ONLY_EXTENSIONS:
+            unsupported.append(name)
         if name in SENSITIVE_EXTENSIONS:
             sensitive.append(name)
         if name in ACCOUNT_ONLY_EXTENSIONS:
@@ -217,9 +233,15 @@ def decode_mint_extensions(data: bytes) -> dict[str, Any]:
     result["extension_names"] = names
     result["unknown_extension_types"] = unknown
     result["sensitive_extensions"] = sensitive
-    result["extensions_reviewed"] = not unknown and not sensitive and not result["unexpected_account_extensions"]
+    result["unsupported_extensions"] = unsupported
+    result["extensions_reviewed"] = (
+        not unknown and not sensitive and not unsupported
+        and not result["unexpected_account_extensions"]
+    )
     if unknown:
         result["parse_warning"] = "Unknown Token-2022 extension types are present"
     elif sensitive:
         result["parse_warning"] = "Sensitive Token-2022 extensions require simulation or manual review"
+    elif unsupported:
+        result["parse_warning"] = "Recognized Token-2022 extensions are not semantically decoded"
     return result
