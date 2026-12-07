@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from math import isfinite
 from typing import Any, Protocol
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
@@ -38,10 +39,14 @@ def _number(value: Any, field: str, *, required: bool = False) -> float | None:
         if required:
             raise ValueError(f"{field} is required")
         return None
+    if isinstance(value, bool):
+        raise TypeError(f"{field} must be numeric, not boolean")
     try:
         result = float(value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{field} must be numeric") from exc
+    if not isfinite(result):
+        raise ValueError(f"{field} must be finite")
     if result < 0:
         raise ValueError(f"{field} cannot be negative")
     return result
