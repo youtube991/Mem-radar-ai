@@ -201,3 +201,46 @@ def test_failed_solana_mint_inspection_blocks_even_when_other_checks_pass():
     }).items[0]
     assert item["critical_security_passed"] is False
     assert "solana_mint_inspection_completed" in item["failed_critical_checks"]
+
+
+def test_evm_contract_control_flags_raise_security_risk():
+    base = {
+        "honeypot": False,
+        "sell_enabled": True,
+        "mint_authority_present": False,
+        "freeze_authority_present": False,
+        "lp_locked": True,
+        "top_holder_pct": 2,
+        "deployer_pct": 1,
+        "sell_tax_pct": 0,
+    }
+    clear = analyze_security({**base, "evm_contract_flags": {
+        "hidden_owner": False,
+        "owner_change_balance": False,
+        "selfdestruct": False,
+        "external_call": False,
+        "is_blacklisted": False,
+        "transfer_pausable": False,
+        "cannot_buy": False,
+        "trading_cooldown": False,
+        "anti_whale_modifiable": False,
+        "slippage_modifiable": False,
+        "is_proxy": False,
+        "is_open_source": True,
+    }}).items[0]
+    risky = analyze_security({**base, "evm_contract_flags": {
+        "hidden_owner": True,
+        "owner_change_balance": True,
+        "selfdestruct": True,
+        "is_blacklisted": True,
+        "transfer_pausable": True,
+        "is_open_source": False,
+    }}).items[0]
+    assert risky["risk_score"] > clear["risk_score"]
+    assert risky["verdict"] == "high_risk"
+    assert any(f["key"] == "evm_hidden_owner" and f["status"] == "risk" for f in risky["findings"])
+
+
+def test_evm_contract_flag_malformed_values_are_rejected():
+    with pytest.raises(ValueError, match="evm_contract_flags.hidden_owner"):
+        analyze_security({"evm_contract_flags": {"hidden_owner": "yes"}})
