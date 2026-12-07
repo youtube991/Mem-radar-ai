@@ -312,3 +312,51 @@ class PerformanceStore:
                 if previous >= cutoff:
                     return rows["recommendation_id"], False
         return self.record_recommendation(snapshot), True
+
+
+    def performance_summary(self) -> dict[str, Any]:
+        """Aggregate observed price returns and worst peak-to-trough drawdown."""
+        with self._connect() as conn:
+            recommendations = conn.execute("""
+                SELECT recommendation_id, recommended_price_usd
+                FROM recommendations
+            """).fetchall()
+            observations = conn.execute("""
+                SELECT recommendation_id, observed_at, price_usd
+                FROM observations
+                ORDER BY recommendation_id, observed_at, observation_id
+            """).fetchall()
+        grouped: dict[str, list[float]] = {}
+        for row in observations:
+            grouped.setdefault(row["recommendation_id"], []).append(float(row["price_usd"]))
+        returns: list[float] = []
+        worst_drawdown_pct = 0.0
+        for recommendation in recommendations:
+            prices = grouped.get(recommendation["recommendation_id"], [])
+            if not prices:
+                continue
+            base = float(recommendation["recommended_price_usd"])
+            returns.append((prices[-1] / base - 1) * 100)
+            peak = base
+            for price in prices:
+                peak = max(peak, price)
+                drawdown = (price / peak - 1) * 100
+                worst_drawdown_pct = min(worst_drawdown_pct, drawdown)
+        ordered = sorted(returns)
+        median = None
+        if ordered:
+            middle = len(ordered) // 2
+            median = ordered[middle] if len(ordered) % 2 else (
+                ordered[middle - 1] + ordered[middle]
+            ) / 2
+        return {
+            "sample_size": len(returns),
+            "win_rate_pct": (
+                sum(value > 0 for value in returns) / len(returns) * 100
+                if returns else None
+            ),
+            "average_change_pct": sum(returns) / len(returns) if returns else None,
+            "median_change_pct": median,
+            "worst_drawdown_pct": worst_drawdown_pct if returns else None,
+            "returns_are_price_only": True,
+        }
