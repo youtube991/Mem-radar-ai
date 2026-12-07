@@ -2,6 +2,7 @@ import base64
 
 from meme_radar.providers.solana_token_risk import (
     TOKEN_PROGRAM_ID,
+    TOKEN_2022_PROGRAM_ID,
     inspect_solana_token,
 )
 
@@ -88,3 +89,38 @@ def test_rejects_non_spl_mint_owner():
         assert "standard SPL Token" in str(exc)
     else:
         raise AssertionError("non SPL mint was accepted")
+
+
+
+def test_supports_token_2022_and_marks_undecoded_extensions_unknown():
+    extension_mint = _mint_data() + b"\\x00" * (165 - 82) + b"\\x01" + b"\\x01\\x00\\x02\\x00\\x00\\x00"
+    def transport(url, body, timeout):
+        method = body["method"]
+        if method == "getAccountInfo":
+            return {"result": {"value": _account(extension_mint, TOKEN_2022_PROGRAM_ID)}}
+        if method == "getTokenLargestAccounts":
+            return {"result": {"value": []}}
+        raise AssertionError(method)
+
+    result = inspect_solana_token("token-2022-mint", transport=transport)
+    item = result.items[0]
+    assert item["token_program"] == TOKEN_2022_PROGRAM_ID
+    assert item["token_2022_extensions_present"] is True
+    assert item["token_2022_extensions_reviewed"] is False
+    assert any("extensions were detected but not decoded" in warning for warning in result.warnings)
+
+
+def test_supports_token_2022_mint_without_extension_tlv():
+    base = _mint_data() + b"\\x00" * (165 - 82) + b"\\x01"
+    def transport(url, body, timeout):
+        method = body["method"]
+        if method == "getAccountInfo":
+            return {"result": {"value": _account(base, TOKEN_2022_PROGRAM_ID)}}
+        if method == "getTokenLargestAccounts":
+            return {"result": {"value": []}}
+        raise AssertionError(method)
+
+    item = inspect_solana_token("token-2022-mint", transport=transport).items[0]
+    assert item["token_program"] == TOKEN_2022_PROGRAM_ID
+    assert item["token_2022_extensions_present"] is False
+    assert item["security_evidence"]["mint_authority_present"] is True
