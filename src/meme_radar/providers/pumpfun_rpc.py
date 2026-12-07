@@ -5,8 +5,8 @@ from __future__ import annotations
 import base64
 import os
 import struct
-from datetime import UTC, datetime
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
