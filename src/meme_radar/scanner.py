@@ -147,10 +147,10 @@ def scan_once(
     solana_records = [
         record for record in records.values()
         if str(record.get("chain", "")).lower() == "solana" and record.get("address")
-    ][:10] if use_live_risk_provider else []
+    ][:3] if use_live_risk_provider else []
     risk_ok = 0
     risk_errors = 0
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=1) as pool:
         risk_futures = {
             pool.submit(
                 inspect_solana_token,
