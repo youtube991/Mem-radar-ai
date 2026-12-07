@@ -9,6 +9,7 @@ from typing import Any
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
 from meme_radar.providers.pumpfun_rpc import DEFAULT_RPC_URL, _rpc
+from meme_radar.providers.token2022 import decode_mint_extensions
 
 TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 TOKEN_2022_PROGRAM_ID = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
@@ -77,12 +78,19 @@ def inspect_solana_token(
     if token_program not in SUPPORTED_TOKEN_PROGRAMS:
         raise ValueError("Token mint is not owned by SPL Token or Token-2022")
     is_token_2022 = token_program == TOKEN_2022_PROGRAM_ID
-    # Token-2022 keeps the first 82 mint bytes compatible with SPL Token. Its
-    # extension TLV area begins after the 165-byte padded base and mint type byte.
-    # We detect the presence of extension data but deliberately do not claim to
-    # interpret transfer hooks, fees, pausable/default-frozen state, or delegates.
-    token_2022_extensions_present = (
-        is_token_2022 and len(mint_data) > 166 and mint_data[165] == 1
+    # Token-2022 keeps the first 82 mint bytes compatible with SPL Token.
+    # Decode its TLV extension area conservatively; unknown/sensitive extensions
+    # remain explicitly unreviewed and never count as a positive sellability check.
+    token_2022_extension_report = (
+        decode_mint_extensions(mint_data)
+        if is_token_2022
+        else {
+            "extensions_present": False,
+            "extensions_reviewed": None,
+            "extension_names": [],
+            "unknown_extension_types": [],
+            "sensitive_extensions": [],
+        }
     )
 
     mint_authority = _coption_pubkey(mint_data, 0)
@@ -159,8 +167,9 @@ def inspect_solana_token(
             "freeze_authority": freeze_authority,
             "token_supply_raw": supply,
             "token_program": token_program,
-            "token_2022_extensions_present": token_2022_extensions_present,
-            "token_2022_extensions_reviewed": False if token_2022_extensions_present else None,
+            "token_2022_extensions_present": token_2022_extension_report["extensions_present"],
+            "token_2022_extensions_reviewed": token_2022_extension_report["extensions_reviewed"],
+            "token_2022_extension_report": token_2022_extension_report,
             "token_decimals": decimals,
             "top_holder_pct": round(top_holder_pct, 4) if top_holder_pct is not None else None,
             "top_20_holders_pct": round(top_20_pct, 4) if top_20_pct is not None else None,
