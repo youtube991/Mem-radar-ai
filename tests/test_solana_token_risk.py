@@ -86,7 +86,7 @@ def test_rejects_non_spl_mint_owner():
     try:
         inspect_solana_token("mint-address", transport=transport)
     except ValueError as exc:
-        assert "standard SPL Token" in str(exc)
+        assert "SPL Token or Token-2022" in str(exc)
     else:
         raise AssertionError("non SPL mint was accepted")
 
