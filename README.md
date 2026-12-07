@@ -66,3 +66,5 @@ Each module has deterministic offline tests. CI runs Ruff and pytest. A passing 
 
 - Deterministic ranking excludes tokens whose reported sell tax exceeds 10%, even if a single provider simulation reports a route as sellable. Non-finite prices and performance metrics are rejected rather than stored.
 - Token-2022 extension discriminants are aligned with the current Solana Developer Docs enum; account-only extensions encountered in mint TLV data are explicitly flagged instead of treated as reviewed.
+
+- Production routes fail closed unless both `DASHBOARD_PASSWORD` and durable `DATABASE_URL` are configured; SQLite remains for local development only.
