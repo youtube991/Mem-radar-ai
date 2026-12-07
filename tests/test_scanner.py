@@ -70,3 +70,19 @@ def test_scanner_passes_sell_simulation_success_into_security_analysis():
     })
     assert evidence["sell_enabled"] is True
     assert evidence["sell_simulation_success"] is True
+
+
+def test_missing_or_future_market_timestamp_is_not_treated_as_fresh():
+    data = scan_once({
+        "pool": lambda: result({
+            "chain": "base",
+            "address": "0xabc",
+            "price_usd": 0.01,
+            "liquidity_usd": 20000,
+            "volume_24h_usd": 50000,
+            "pool_created_at": "2099-01-01T00:00:00+00:00",
+        })
+    })
+    candidate = data["watchlist"][0]
+    assert candidate["quote_age_seconds"] > 300
+    assert candidate["age_minutes"] is None
