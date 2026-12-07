@@ -6,7 +6,8 @@ import base64
 import os
 import struct
 from datetime import UTC, datetime
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
 from meme_radar.providers.http import post_json
