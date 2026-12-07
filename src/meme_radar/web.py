@@ -288,6 +288,27 @@ def export_recommendations(_authenticated: bool = Depends(require_dashboard_pass
 
 
 
+@app.get("/api/performance/export.csv")
+def export_performance(_authenticated: bool = Depends(require_dashboard_password)) -> Response:
+    """Download recommendation performance including actual elapsed checkpoints."""
+    items = _performance_store().list_performance(limit=1000)
+    output = io.StringIO(newline="")
+    fields = [
+        "recommendation_id", "chain", "token_address", "symbol",
+        "recommended_at", "recommended_price_usd", "price_source",
+        "observed_at", "checkpoint", "elapsed_seconds",
+        "latest_price_usd", "latest_price_source", "change_pct",
+    ]
+    writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(items)
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="meme-radar-performance.csv"'},
+    )
+
+
 @app.get("/api/performance")
 def performance(_authenticated: bool = Depends(require_dashboard_password)) -> dict:
     """Return recommendation performance against recorded elapsed checkpoints."""
