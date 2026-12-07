@@ -76,8 +76,8 @@ def fetch_honeypot_check(
     sell_enabled = None
     if hp_value is True:
         sell_enabled = False
-    elif simulation_success is True and hp_value is False and sell_tax is not None and sell_tax < 100:
-        sell_enabled = True
+    elif simulation_success is True and hp_value is False and sell_tax is not None:
+        sell_enabled = sell_tax < 100
 
     retrieved_at = datetime.now(UTC).isoformat()
     evidence = {
