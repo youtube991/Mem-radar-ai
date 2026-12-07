@@ -41,7 +41,10 @@ def _age_minutes(value: Any, now: datetime) -> float | None:
         return None
     if created.tzinfo is None:
         return None
-    return max(0.0, (now - created).total_seconds() / 60)
+    age_seconds = (now - created).total_seconds()
+    if age_seconds < -30:
+        return None
+    return max(0.0, age_seconds / 60)
 
 
 def _security_snapshot(token: dict[str, Any]) -> dict[str, Any]:
@@ -79,12 +82,14 @@ def _build_candidate(record: dict[str, Any], now: datetime) -> dict[str, Any]:
     sells = tx.get("sells", stats.get("numSells"))
     security = analyze_security(_security_snapshot(record)).items[0]
     observed = record.get("observed_at")
-    quote_age = 0.0
+    quote_age = 999_999.0
     if isinstance(observed, str):
         try:
             observed_dt = datetime.fromisoformat(observed)
             if observed_dt.tzinfo is not None:
-                quote_age = max(0.0, (now - observed_dt).total_seconds())
+                age_seconds = (now - observed_dt).total_seconds()
+                if age_seconds >= -30:
+                    quote_age = max(0.0, age_seconds)
         except ValueError:
             quote_age = 999_999.0
     return {
