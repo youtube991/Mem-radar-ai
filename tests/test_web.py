@@ -268,3 +268,16 @@ def test_production_rejects_short_dashboard_password(monkeypatch):
     response = client.get("/", auth=("admin", "too-short"))
     assert response.status_code == 503
     assert "16 characters" in response.text
+
+
+def test_health_reports_production_not_ready_without_password_and_database(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("DASHBOARD_PASSWORD", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    response = TestClient(web.app).get("/api/health")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ready"] is False
+    assert body["status"] == "degraded"
+    assert body["capabilities"]["database_configured"] is False
+    assert len(body["readiness_warnings"]) == 2
