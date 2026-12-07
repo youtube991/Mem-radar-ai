@@ -23,11 +23,12 @@ EXTENSION_NAMES = {
     20: "group_pointer",
     21: "token_group",
     22: "group_member_pointer",
-    23: "confidential_mint_burn",
-    24: "scaled_ui_amount",
-    25: "pausable_config",
-    26: "pausable_account",
-    27: "permissioned_burn",
+    23: "token_group_member",
+    24: "confidential_mint_burn",
+    25: "scaled_ui_amount",
+    26: "pausable_config",
+    27: "pausable_account",
+    28: "permissioned_burn",
 }
 
 # These extensions can directly affect whether/how tokens can be transferred
