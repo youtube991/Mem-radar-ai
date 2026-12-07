@@ -1,30 +1,43 @@
 # Meme Radar AI
 
-A mobile-first, read-only meme-token discovery and risk-analysis platform.
+Meme Radar AI is a mobile-first, read-only meme-token discovery and research dashboard.
 
-## Core principles
-- Independent programs/modules with explicit contracts.
-- No automatic trading, wallet connection, or order execution.
-- Evidence-backed scoring; never describe candidates as guaranteed.
-- Show fewer than five candidates when the data does not meet quality gates.
-- Preserve a known-good release; changes are developed and tested separately.
+## Safety boundary
+- No wallet connection, private-key storage, transaction signing, order placement, buy/sell, transfer, or custody.
+- No automatic trading. Users make any external decisions themselves.
+- There are no guaranteed picks. The app may return fewer than five candidates or none when evidence is incomplete.
 
-## Architecture
-1. **Discovery** — finds newly launched tokens across supported chains and launchpads.
-2. **Market data** — normalizes price, liquidity, volume, market cap and trade-flow data.
-3. **Wallet intelligence** — analyzes holder concentration, deployer and large-wallet behavior.
-4. **Security** — checks contract and liquidity risks using chain-specific evidence.
-5. **AI analysis** — explains evidence and uncertainty; does not invent missing facts.
-6. **Ranking** — applies transparent scoring and hard risk gates.
-7. **API / UI** — presents results in a responsive dashboard.
+## Modules
+1. Discovery and token normalization.
+2. Market-data normalization and freshness checks.
+3. Holder concentration and deployer-share analysis.
+4. Security risk analysis with explicit unknown states.
+5. Evidence-constrained AI explanation interface.
+6. Transparent weighted ranking with hard exclusions.
+7. Immutable recommendation and follow-up price history.
+8. Read-only provider adapters and mobile web dashboard.
 
-Modules communicate through versioned schemas. Each module has its own tests and can be replaced independently.
+## Data sources and limitations
+- GeckoTerminal public new-pool API: Solana, BNB Chain, Base and Ethereum adapters.
+- Jupiter Token API recent-token endpoint for Solana.
+- Four.meme public token-list endpoint (schema and live access still require production verification).
+- Pump.fun: its currently documented Developer API does not provide a public new-token discovery route. Early bonding-curve coverage requires a separate chain-event/indexer source; the app does not rely on undocumented private endpoints.
 
-## Development sequence
-Build and test each module in isolation with fixtures first. Add provider integrations only after the contracts and failure behavior are tested. Integrate modules behind adapters, then run contract, regression, and end-to-end tests.
+Public endpoints have rate limits and schemas can change. Provider calls are isolated; a failed source does not stop other sources. Missing security evidence is not interpreted as safety and blocks ranking.
 
-## Safety
-This application is informational only. It does not buy, sell, sign transactions, or custody assets. Token markets are highly speculative. Scores are not investment guarantees.
+## Run locally
+```bash
+python -m pip install -e ".[dev]"
+meme-radar
+```
+The web app listens on port 8000. The dashboard calls `/api/scan`; results are cached for 60 seconds.
 
-## Status
-Initial repository scaffold. No live data providers are connected yet.
+## Validation
+Each module has deterministic offline tests. CI runs Ruff and pytest. A passing offline suite does not prove live provider availability or a successful production deployment.
+
+## Production work still required
+- Validate all providers against live responses and adjust rate limits.
+- Add chain-specific contract simulation, honeypot and LP-lock evidence.
+- Configure a server-side AI model provider and secret.
+- Connect durable production storage for recommendation snapshots and price checkpoints.
+- Add authentication, operational monitoring and deployment.
