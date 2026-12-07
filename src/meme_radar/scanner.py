@@ -32,16 +32,37 @@ def _number(value: Any) -> float | None:
         return None
 
 
+def _aware_datetime(value: Any) -> datetime | None:
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    if not isinstance(value, datetime) or value.tzinfo is None:
+        return None
+    return value.astimezone(UTC)
+
+
+_MARKET_FIELDS = {
+    "price_usd",
+    "liquidity_usd",
+    "volume_24h_usd",
+    "market_cap_usd",
+    "transactions_1h",
+    "stats_1h",
+    "stats_24h",
+    "pool_address",
+    "pool_created_at",
+}
+
+
 def _age_minutes(value: Any, now: datetime) -> float | None:
     if not isinstance(value, str) or not value:
         return None
-    try:
-        created = datetime.fromisoformat(value)
-    except ValueError:
+    created = _aware_datetime(value)
+    if created is None:
         return None
-    if created.tzinfo is None:
-        return None
-    age_seconds = (now - created).total_seconds()
+    age_seconds = (now.astimezone(UTC) - created).total_seconds()
     if age_seconds < -30:
         return None
     return max(0.0, age_seconds / 60)
@@ -81,17 +102,12 @@ def _build_candidate(record: dict[str, Any], now: datetime) -> dict[str, Any]:
     buys = tx.get("buys", stats.get("numBuys"))
     sells = tx.get("sells", stats.get("numSells"))
     security = analyze_security(_security_snapshot(record)).items[0]
-    observed = record.get("observed_at")
+    observed_dt = _aware_datetime(record.get("market_data_observed_at"))
     quote_age = 999_999.0
-    if isinstance(observed, str):
-        try:
-            observed_dt = datetime.fromisoformat(observed)
-            if observed_dt.tzinfo is not None:
-                age_seconds = (now - observed_dt).total_seconds()
-                if age_seconds >= -30:
-                    quote_age = max(0.0, age_seconds)
-        except ValueError:
-            quote_age = 999_999.0
+    if observed_dt is not None:
+        age_seconds = (now.astimezone(UTC) - observed_dt).total_seconds()
+        if age_seconds >= -30:
+            quote_age = max(0.0, age_seconds)
     return {
         **record,
         "price_usd": _number(record.get("price_usd")),
@@ -163,12 +179,41 @@ def scan_once(
                         continue
                     key = (chain, address.lower())
                     current = records.setdefault(key, {})
+                    source_name = item.get("source") or name
+                    if source_name:
+                        current.setdefault("sources", []).append(source_name)
+
+                    incoming_market_fields = any(
+                        item.get(field) is not None for field in _MARKET_FIELDS
+                    )
+                    incoming_market_time = _aware_datetime(item.get("observed_at"))
+                    current_market_time = _aware_datetime(current.get("market_data_observed_at"))
+                    now_utc = datetime.now(UTC)
+                    timestamp_is_plausible = (
+                        incoming_market_time is not None
+                        and (incoming_market_time - now_utc).total_seconds() >= -30
+                    )
+                    if (
+                        incoming_market_fields
+                        and timestamp_is_plausible
+                        and (
+                            current_market_time is None
+                            or incoming_market_time >= current_market_time
+                        )
+                    ):
+                        for field in _MARKET_FIELDS:
+                            if item.get(field) is not None:
+                                current[field] = item[field]
+                        current["market_data_observed_at"] = incoming_market_time.isoformat()
+                        current["market_data_source"] = source_name
+
                     for field, value in item.items():
+                        if field in _MARKET_FIELDS or field in {"source", "observed_at"}:
+                            continue
                         if value is not None and value != {}:
-                            if field == "source":
-                                current.setdefault("sources", []).append(value)
-                            else:
-                                current[field] = value
+                            current[field] = value
+                    if item.get("observed_at") is not None:
+                        current["observed_at"] = item["observed_at"]
             except Exception as exc:  # noqa: BLE001 - isolate individual provider failures
                 provider_status[name] = {
                     "ok": False,
