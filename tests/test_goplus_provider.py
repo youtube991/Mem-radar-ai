@@ -98,3 +98,55 @@ def test_provider_requires_token_and_rejects_unknown_chain():
         assert "unsupported" in str(exc)
     else:
         raise AssertionError("unsupported chain was accepted")
+
+
+def test_complete_primary_pool_lock_requires_full_holder_coverage_and_active_expiry():
+    def fake(*_args, **_kwargs):
+        return {
+            "code": "1",
+            "result": {
+                SOL_MINT: {
+                    "is_in_dex": "1",
+                    "lp_holder_count": "1",
+                    "lp_holders": [{
+                        "percent": "1",
+                        "balance": "1000",
+                        "is_locked": "1",
+                        "locked_detail": [{
+                            "amount": "1000",
+                            "end_time": "4102444800",
+                        }],
+                    }],
+                }
+            },
+        }
+
+    item = fetch_solana_token_security(SOL_MINT, "token", fake).items[0]
+    assert item["security_evidence"]["lp_locked"] is True
+    assert item["goplus_lp_lock_scope"] == "largest_main_pool_all_reported_holders_locked"
+
+
+def test_partial_lp_lock_does_not_pass_as_fully_locked():
+    def fake(*_args, **_kwargs):
+        return {
+            "code": "1",
+            "result": {
+                SOL_MINT: {
+                    "is_in_dex": "1",
+                    "lp_holder_count": "1",
+                    "lp_holders": [{
+                        "percent": "1",
+                        "balance": "1000",
+                        "is_locked": "1",
+                        "locked_detail": [{
+                            "amount": "500",
+                            "end_time": "4102444800",
+                        }],
+                    }],
+                }
+            },
+        }
+
+    item = fetch_solana_token_security(SOL_MINT, "token", fake).items[0]
+    assert item["security_evidence"]["lp_locked"] is False
+    assert item["goplus_lp_unlocked_pct_reported"] == 50
