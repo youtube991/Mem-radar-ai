@@ -18,7 +18,8 @@ The module accepts evidence for honeypot simulation, sell availability, mint/fre
 - Solana mint authority, freeze authority and sampled holder concentration are read from public RPC.
 - Token-2022 mint extensions are decoded conservatively: transfer-fee schedules, default account state, non-transferability, permanent delegate, transfer hook, pausable configuration, and newer sensitive extension discriminants are surfaced.
 - Jupiter Swap API v2 is queried without a taker wallet. A token-to-SOL quote demonstrates route availability only; it is not a sell simulation and never sets `sell_enabled=true`.
-- RugCheck summary contributes a normalized risk score and provider-reported LP lock percentage. That percentage is not promoted to verified `lp_locked=true`; the locker endpoint requires authenticated access and independent on-chain verification remains a release blocker.
+- RugCheck summary contributes a normalized risk score and provider-reported LP lock percentage. That percentage is not promoted to verified `lp_locked=true`.
+- Optional GoPlus security data (enabled only with `GOPLUS_ACCESS_TOKEN`) adds Solana Token-2022 risk fields, EVM honeypot/tax fields, and a top-10 LP-holder sample. A known unlocked LP share can fail the LP check; an all-locked top-10 sample is not proof that every pool is locked.
 - EVM Honeypot.is sell simulation is limited to Ethereum, BSC and Base.
 
 ## Limitations
