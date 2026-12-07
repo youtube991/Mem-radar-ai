@@ -93,7 +93,7 @@ def test_rejects_non_spl_mint_owner():
 
 
 def test_supports_token_2022_and_marks_undecoded_extensions_unknown():
-    extension_mint = _mint_data() + b"\\x00" * (165 - 82) + b"\\x01" + b"\\x01\\x00\\x02\\x00\\x00\\x00"
+    extension_mint = _mint_data() + b"\x00" * (165 - 82) + b"\x01" + b"\x01\x00\x02\x00\x00\x00"
     def transport(url, body, timeout):
         method = body["method"]
         if method == "getAccountInfo":
@@ -111,7 +111,7 @@ def test_supports_token_2022_and_marks_undecoded_extensions_unknown():
 
 
 def test_supports_token_2022_mint_without_extension_tlv():
-    base = _mint_data() + b"\\x00" * (165 - 82) + b"\\x01"
+    base = _mint_data() + b"\x00" * (165 - 82) + b"\x01"
     def transport(url, body, timeout):
         method = body["method"]
         if method == "getAccountInfo":
