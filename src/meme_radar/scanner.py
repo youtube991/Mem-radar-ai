@@ -89,6 +89,9 @@ def _build_candidate(record: dict[str, Any], now: datetime) -> dict[str, Any]:
         "security_risk_score": security.get("risk_score") if security.get("risk_score") is not None else 0,
         "security_verdict": security["verdict"],
         "security_evidence_coverage": security["evidence_coverage"],
+        "critical_security_passed": security["critical_security_passed"],
+        "missing_critical_checks": security["missing_critical_checks"],
+        "lp_locked_confirmed": security["lp_locked_confirmed"],
         "quote_age_seconds": quote_age,
     }
 
