@@ -12,22 +12,21 @@ from meme_radar.modules.performance import (
 
 
 def make_snapshot(**overrides):
-    values = dict(
-        chain="solana",
-        token_address="TokenAddress123",
-        symbol="TEST",
-        recommended_price_usd=0.000025,
-        price_band_low_usd=0.000023,
-        price_band_high_usd=0.000027,
-        price_source="fixture-feed",
-        score=82.5,
-        risk_level="high",
-        analysis_snapshot={"liquidity_usd": 25000, "holder_concentration_pct": 18},
-        recommended_at=datetime(2026, 12, 1, tzinfo=UTC),
-    )
+    values = {
+        "chain": "solana",
+        "token_address": "TokenAddress123",
+        "symbol": "TEST",
+        "recommended_price_usd": 0.000025,
+        "price_band_low_usd": 0.000023,
+        "price_band_high_usd": 0.000027,
+        "price_source": "fixture-feed",
+        "score": 82.5,
+        "risk_level": "high",
+        "analysis_snapshot": {"liquidity_usd": 25000, "holder_concentration_pct": 18},
+        "recommended_at": datetime(2026, 12, 1, tzinfo=UTC),
+    }
     values.update(overrides)
     return RecommendationSnapshot(**values)
-
 
 def test_saves_original_recommendation_and_calculates_later_return(tmp_path):
     store = PerformanceStore(tmp_path / "performance.sqlite")
