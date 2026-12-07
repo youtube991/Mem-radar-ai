@@ -15,6 +15,8 @@ from meme_radar.providers.honeypot import fetch_honeypot_check
 from meme_radar.providers.jupiter import fetch_recent_tokens
 from meme_radar.providers.pumpfun_rpc import fetch_recent_creations
 from meme_radar.providers.pumpfun_stream_store import fetch_stored_launches
+from meme_radar.providers.rugcheck import fetch_rugcheck_summary
+from meme_radar.providers.solana_sellability import fetch_jupiter_sell_route
 from meme_radar.providers.solana_token_risk import inspect_solana_token
 
 
@@ -180,6 +182,91 @@ def scan_once(
         "errors": ["One or more token risk lookups failed"] if risk_errors else [],
         "attempted": len(solana_records),
         "scope": "mint authorities and sampled holders; honeypot and LP lock remain unknown",
+    }
+
+    # RugCheck adds independent risk context. Its LP percentage is never
+    # promoted to a verified lock boolean; missing or cached data stays unknown.
+    rugcheck_records = solana_records[:3]
+    rugcheck_ok = 0
+    rugcheck_errors = 0
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        rugcheck_futures = {
+            pool.submit(fetch_rugcheck_summary, record["address"]): record
+            for record in rugcheck_records
+        }
+        for future in as_completed(rugcheck_futures):
+            record = rugcheck_futures[future]
+            try:
+                result = future.result()
+                if result.ok and result.items:
+                    evidence_item = result.items[0]
+                    record.update({
+                        key: value for key, value in evidence_item.items()
+                        if key != "security_evidence"
+                    })
+                    record["security_evidence"] = {
+                        **(record.get("security_evidence") or {}),
+                        **(evidence_item.get("security_evidence") or {}),
+                    }
+                    record["security_evidence_sources"] = {
+                        **(record.get("security_evidence_sources") or {}),
+                        **(evidence_item.get("security_evidence_sources") or {}),
+                    }
+                    rugcheck_ok += 1
+                    warnings.extend(result.warnings)
+                else:
+                    rugcheck_errors += 1
+            except Exception:  # noqa: BLE001 - provider failure leaves LP lock unknown
+                rugcheck_errors += 1
+    provider_status["rugcheck"] = {
+        "ok": rugcheck_errors == 0,
+        "count": rugcheck_ok,
+        "errors": ["One or more RugCheck summary lookups failed"] if rugcheck_errors else [],
+        "attempted": len(rugcheck_records),
+        "scope": "third-party risk score and reported LP percentage; not independent LP-lock proof",
+    }
+
+    # Jupiter quote-only endpoint accepts no wallet/taker. Keyless access is
+    # limited to 0.5 requests/second, so probe at most one token per scan.
+    sell_route_record = next(
+        (
+            record for record in solana_records
+            if isinstance(record.get("token_decimals"), int)
+            and not isinstance(record.get("token_decimals"), bool)
+            and 0 <= record["token_decimals"] <= 18
+        ),
+        None,
+    )
+    sell_route_ok = 0
+    sell_route_errors = 0
+    if sell_route_record is not None:
+        try:
+            result = fetch_jupiter_sell_route(
+                sell_route_record["address"],
+                10 ** sell_route_record["token_decimals"],
+            )
+            if result.ok and result.items:
+                evidence_item = result.items[0]
+                sell_route_record.update({
+                    key: value for key, value in evidence_item.items()
+                    if key != "security_evidence"
+                })
+                sell_route_record["security_evidence"] = {
+                    **(sell_route_record.get("security_evidence") or {}),
+                    **(evidence_item.get("security_evidence") or {}),
+                }
+                sell_route_ok += 1
+                warnings.extend(result.warnings)
+            else:
+                sell_route_errors += 1
+        except Exception:  # noqa: BLE001 - quote failure is not a honeypot verdict
+            sell_route_errors += 1
+    provider_status["solana_sell_route"] = {
+        "ok": sell_route_errors == 0,
+        "count": sell_route_ok,
+        "errors": ["Jupiter sell-route quote unavailable"] if sell_route_errors else [],
+        "attempted": 1 if sell_route_record is not None else 0,
+        "scope": "one-token-to-SOL quote only; no taker, transaction, signing, or execution",
     }
 
     # Add bounded, read-only sell simulation evidence for EVM candidates.
