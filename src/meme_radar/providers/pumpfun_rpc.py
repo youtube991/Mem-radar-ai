@@ -56,7 +56,7 @@ class _BorshReader:
 
 def _base58_encode(data: bytes) -> str:
     alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
-    zeros = len(data) - len(data.lstrip(b"\\x00"))
+    zeros = len(data) - len(data.lstrip(b"\x00"))
     number = int.from_bytes(data, "big")
     encoded = ""
     while number:
@@ -135,14 +135,7 @@ def fetch_recent_creations(
     """
     if not 1 <= limit <= 20:
         raise ValueError("limit must be between 1 and 20")
-    endpoint = rpc_url or os.getenv("SOLANA_RPC_URL")
-    if not endpoint:
-        return ModuleResult(
-            module="provider_pumpfun_rpc",
-            contract_version=CONTRACT_VERSION,
-            ok=False,
-            errors=("SOLANA_RPC_URL is not configured",),
-        )
+    endpoint = rpc_url or os.getenv("SOLANA_RPC_URL") or DEFAULT_RPC_URL
     signatures = _rpc(
         endpoint,
         "getSignaturesForAddress",
