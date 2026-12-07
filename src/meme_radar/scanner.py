@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
+import os
 from typing import Any
 
 from meme_radar.contracts import ModuleResult
@@ -10,6 +11,7 @@ from meme_radar.modules.ranking import rank_candidates
 from meme_radar.modules.security import analyze_security
 from meme_radar.providers.ai import create_ai_analyzer
 from meme_radar.providers.fourmeme import fetch_token_page
+from meme_radar.providers.goplus import fetch_evm_token_security, fetch_solana_token_security
 from meme_radar.providers.geckoterminal import fetch_new_pools
 from meme_radar.providers.honeypot import fetch_honeypot_check
 from meme_radar.providers.jupiter import fetch_recent_tokens
@@ -280,6 +282,51 @@ def scan_once(
         "scope": "one-token-to-SOL quote only; no taker, transaction, signing, or execution",
     }
 
+    # Optional GoPlus security intelligence. It is free-tier compatible but
+    # requires an operator token; without it the app keeps this source disabled.
+    goplus_token = os.getenv("GOPLUS_ACCESS_TOKEN")
+    if goplus_token:
+        goplus_solana_ok = 0
+        goplus_solana_errors = 0
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = {
+                pool.submit(fetch_solana_token_security, record["address"], goplus_token): record
+                for record in solana_records
+            }
+            for future in as_completed(futures):
+                record = futures[future]
+                try:
+                    result = future.result()
+                    if result.ok and result.items:
+                        item = result.items[0]
+                        old_evidence = record.get("security_evidence") or {}
+                        new_evidence = item.get("security_evidence") or {}
+                        record["security_evidence"] = {
+                            **old_evidence,
+                            **{key: value for key, value in new_evidence.items() if value is not None},
+                        }
+                        record.update({key: value for key, value in item.items() if key != "security_evidence"})
+                        goplus_solana_ok += 1
+                        warnings.extend(result.warnings)
+                    else:
+                        goplus_solana_errors += 1
+                except Exception:  # noqa: BLE001 - missing third-party data stays unknown
+                    goplus_solana_errors += 1
+        provider_status["goplus_solana"] = {
+            "ok": goplus_solana_errors == 0,
+            "count": goplus_solana_ok,
+            "errors": ["One or more GoPlus Solana lookups failed"] if goplus_solana_errors else [],
+            "attempted": len(solana_records),
+            "configured": True,
+            "scope": "Solana token authorities, Token-2022 risk flags and top LP-holder sample",
+        }
+    else:
+        provider_status["goplus_solana"] = {
+            "ok": False, "count": 0, "errors": [], "attempted": 0,
+            "configured": False,
+            "scope": "GOPLUS_ACCESS_TOKEN required; no request sent",
+        }
+
     # Add bounded, read-only sell simulation evidence for EVM candidates.
     # Honeypot.is currently documents Ethereum, BSC and Base only.
     evm_records = sorted(
@@ -326,6 +373,53 @@ def scan_once(
                     evm_errors += 1
             except Exception:  # noqa: BLE001 - provider errors leave security evidence unknown
                 evm_errors += 1
+    if goplus_token:
+        goplus_evm_ok = 0
+        goplus_evm_errors = 0
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = {
+                pool.submit(
+                    fetch_evm_token_security,
+                    str(record.get("chain")),
+                    record["address"],
+                    goplus_token,
+                ): record
+                for record in evm_records
+            }
+            for future in as_completed(futures):
+                record = futures[future]
+                try:
+                    result = future.result()
+                    if result.ok and result.items:
+                        item = result.items[0]
+                        old_evidence = record.get("security_evidence") or {}
+                        new_evidence = item.get("security_evidence") or {}
+                        record["security_evidence"] = {
+                            **old_evidence,
+                            **{key: value for key, value in new_evidence.items() if value is not None},
+                        }
+                        record.update({key: value for key, value in item.items() if key != "security_evidence"})
+                        goplus_evm_ok += 1
+                        warnings.extend(result.warnings)
+                    else:
+                        goplus_evm_errors += 1
+                except Exception:  # noqa: BLE001 - provider errors leave evidence unknown
+                    goplus_evm_errors += 1
+        provider_status["goplus_evm"] = {
+            "ok": goplus_evm_errors == 0,
+            "count": goplus_evm_ok,
+            "errors": ["One or more GoPlus EVM lookups failed"] if goplus_evm_errors else [],
+            "attempted": len(evm_records),
+            "configured": True,
+            "scope": "EVM honeypot/tax flags and top LP-holder sample",
+        }
+    else:
+        provider_status["goplus_evm"] = {
+            "ok": False, "count": 0, "errors": [], "attempted": 0,
+            "configured": False,
+            "scope": "GOPLUS_ACCESS_TOKEN required; no request sent",
+        }
+
     provider_status["evm_honeypot"] = {
         "ok": evm_errors == 0,
         "count": evm_ok,
