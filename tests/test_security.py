@@ -1,0 +1,54 @@
+import pytest
+
+from meme_radar.modules.security import analyze_security
+
+
+def test_missing_evidence_is_unknown_not_safe():
+    result = analyze_security({})
+    item = result.items[0]
+    assert item["verdict"] == "insufficient_data"
+    assert item["risk_score"] is None
+    assert item["evidence_coverage"] == 0
+
+
+def test_honeypot_is_critical_risk():
+    result = analyze_security({"honeypot": True, "sell_enabled": True})
+    item = result.items[0]
+    assert item["verdict"] == "critical_risk"
+    assert item["risk_score"] == 100
+
+
+def test_unlocked_liquidity_and_concentrated_holders_raise_risk():
+    result = analyze_security({
+        "honeypot": False,
+        "sell_enabled": True,
+        "mint_authority_present": False,
+        "freeze_authority_present": False,
+        "lp_locked": False,
+        "top_holder_pct": 32,
+    })
+    item = result.items[0]
+    assert item["risk_score"] >= 30
+    assert item["verdict"] in {"elevated_risk", "high_risk"}
+
+
+def test_all_clear_observed_checks_are_not_called_guaranteed_safe():
+    result = analyze_security({
+        "honeypot": False,
+        "sell_enabled": True,
+        "mint_authority_present": False,
+        "freeze_authority_present": False,
+        "lp_locked": True,
+        "top_holder_pct": 3,
+        "deployer_pct": 1,
+        "sell_tax_pct": 0,
+    })
+    item = result.items[0]
+    assert item["verdict"] == "no_major_flag_detected"
+    assert "not proof of safety" in item["disclaimer"]
+
+
+@pytest.mark.parametrize("value", [-1, 101])
+def test_invalid_percentages_are_rejected(value):
+    with pytest.raises(ValueError):
+        analyze_security({"top_holder_pct": value})
