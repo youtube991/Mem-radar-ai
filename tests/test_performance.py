@@ -136,3 +136,30 @@ def test_performance_list_shows_latest_return(tmp_path):
     rows = store.list_performance()
     assert rows[0]["change_pct"] == pytest.approx(100.0)
     assert rows[0]["checkpoint"] == "24h"
+
+
+
+def test_summary_calculates_average_median_win_rate_and_worst_drawdown(tmp_path):
+    store = PerformanceStore(tmp_path / "performance.sqlite")
+    snapshot = make_snapshot()
+    rec_id = store.record_recommendation(snapshot)
+    store.record_observation(PriceObservation(
+        recommendation_id=rec_id,
+        price_usd=0.00005,
+        price_source="fixture",
+        checkpoint="1h",
+        observed_at=snapshot.recommended_at + timedelta(hours=1),
+    ))
+    store.record_observation(PriceObservation(
+        recommendation_id=rec_id,
+        price_usd=0.00004,
+        price_source="fixture",
+        checkpoint="24h",
+        observed_at=snapshot.recommended_at + timedelta(hours=24),
+    ))
+    summary = store.performance_summary()
+    assert summary["sample_size"] == 1
+    assert summary["win_rate_pct"] == 100
+    assert summary["average_change_pct"] == pytest.approx(60.0)
+    assert summary["median_change_pct"] == pytest.approx(60.0)
+    assert summary["worst_drawdown_pct"] == pytest.approx(-20.0)
