@@ -1,3 +1,4 @@
+# isort: skip_file
 import pytest
 
 from meme_radar.providers.honeypot import fetch_honeypot_check
