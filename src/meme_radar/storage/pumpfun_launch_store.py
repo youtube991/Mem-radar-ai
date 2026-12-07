@@ -48,7 +48,8 @@ class PumpfunLaunchStore:
         if not isinstance(address, str) or not address or not isinstance(signature, str) or not signature:
             raise ValueError("launch event requires address and transaction signature")
         observed_at = event.get("observed_at") or datetime.now(UTC).isoformat()
-        payload = json.dumps(event, ensure_ascii=False, sort_keys=True)
+        stored_event = {**event, "observed_at": observed_at}
+        payload = json.dumps(stored_event, ensure_ascii=False, sort_keys=True)
         with closing(self._connect()) as connection, connection:
             cursor = connection.execute("""
                 INSERT OR IGNORE INTO pumpfun_launches (
