@@ -130,3 +130,33 @@ def test_token_2022_missing_extension_review_is_not_assumed_safe():
     }).items[0]
     assert item["critical_security_passed"] is False
     assert "token_2022_extensions_reviewed" in item["missing_critical_checks"]
+
+
+def test_successful_read_only_sell_simulation_can_satisfy_honeypot_gate():
+    item = analyze_security({
+        "sell_enabled": True,
+        "sell_simulation_success": True,
+        "mint_authority_present": False,
+        "freeze_authority_present": False,
+        "lp_locked": True,
+        "top_holder_pct": 2,
+        "deployer_pct": 1,
+        "sell_tax_pct": 0,
+    }).items[0]
+    assert item["critical_security_passed"] is True
+    assert item["sell_simulation_success"] is True
+
+
+def test_simulation_success_without_confirmed_token_balance_decrease_does_not_pass():
+    item = analyze_security({
+        "sell_enabled": None,
+        "sell_simulation_success": None,
+        "mint_authority_present": False,
+        "freeze_authority_present": False,
+        "lp_locked": True,
+        "top_holder_pct": 2,
+        "deployer_pct": 1,
+        "sell_tax_pct": 0,
+    }).items[0]
+    assert item["critical_security_passed"] is False
+    assert "sell_enabled" in item["missing_critical_checks"]
