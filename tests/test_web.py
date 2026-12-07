@@ -248,3 +248,13 @@ def test_stale_historical_quote_is_not_recorded_as_checkpoint(monkeypatch, tmp_p
     monkeypatch.setattr(web, "fetch_token_quote", stale_quote)
     web._record_scan_recommendations({"top_candidates": [], "watchlist": []})
     assert store.report(recommendation_id)["observations"] == []
+
+
+def test_production_requires_durable_database_after_authentication(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("DASHBOARD_PASSWORD", "a-strong-test-password-123")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    client = TestClient(web.app)
+    response = client.get("/", auth=("admin", "a-strong-test-password-123"))
+    assert response.status_code == 503
+    assert "DATABASE_URL" in response.text
