@@ -10,6 +10,7 @@ from meme_radar.modules.ranking import rank_candidates
 from meme_radar.modules.security import analyze_security
 from meme_radar.providers.ai import create_ai_analyzer
 from meme_radar.providers.fourmeme import fetch_token_page
+from meme_radar.providers.honeypot import fetch_honeypot_check
 from meme_radar.providers.geckoterminal import fetch_new_pools
 from meme_radar.providers.jupiter import fetch_recent_tokens
 from meme_radar.providers.pumpfun_rpc import fetch_recent_creations
@@ -179,6 +180,60 @@ def scan_once(
         "errors": ["One or more token risk lookups failed"] if risk_errors else [],
         "attempted": len(solana_records),
         "scope": "mint authorities and sampled holders; honeypot and LP lock remain unknown",
+    }
+
+    # Add bounded, read-only sell simulation evidence for EVM candidates.
+    # Honeypot.is currently documents Ethereum, BSC and Base only.
+    evm_records = sorted(
+        (
+            record for record in records.values()
+            if str(record.get("chain", "")).lower() in {"eth", "ethereum", "bsc", "bnb", "base"}
+            and record.get("address")
+        ),
+        key=lambda record: (str(record.get("chain")), str(record.get("address"))),
+    )[:3]
+    evm_ok = 0
+    evm_errors = 0
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        evm_futures = {
+            pool.submit(
+                fetch_honeypot_check,
+                str(record.get("chain")),
+                record["address"],
+                record.get("pool_address"),
+            ): record
+            for record in evm_records
+        }
+        for future in as_completed(evm_futures):
+            record = evm_futures[future]
+            try:
+                result = future.result()
+                if result.ok and result.items:
+                    evidence_item = result.items[0]
+                    record["security_evidence"] = {
+                        **(record.get("security_evidence") or {}),
+                        **(evidence_item.get("security_evidence") or {}),
+                    }
+                    record["security_evidence_sources"] = {
+                        **(record.get("security_evidence_sources") or {}),
+                        **(evidence_item.get("security_evidence_sources") or {}),
+                    }
+                    record["honeypot_simulation_success"] = evidence_item.get("honeypot_simulation_success")
+                    record["honeypot_simulation_error"] = evidence_item.get("honeypot_simulation_error")
+                    record["honeypot_provider_risk"] = evidence_item.get("honeypot_provider_risk")
+                    record["honeypot_evidence_retrieved_at"] = evidence_item.get("honeypot_evidence_retrieved_at")
+                    evm_ok += 1
+                    warnings.extend(result.warnings)
+                else:
+                    evm_errors += 1
+            except Exception:  # noqa: BLE001 - provider errors leave security evidence unknown
+                evm_errors += 1
+    provider_status["evm_honeypot"] = {
+        "ok": evm_errors == 0,
+        "count": evm_ok,
+        "errors": ["One or more EVM sellability lookups failed"] if evm_errors else [],
+        "attempted": len(evm_records),
+        "scope": "Honeypot.is sell simulation for Ethereum, BSC and Base; LP lock is not verified",
     }
 
     now = datetime.now(UTC)
