@@ -112,3 +112,22 @@ def test_performance_api_reports_price_only_results(monkeypatch, tmp_path):
     assert payload["win_rate_pct"] == 100
     assert payload["items"][0]["change_pct"] == 100
     assert payload["returns_are_price_only"] is True
+
+
+
+def test_optional_pumpfun_collector_starts_and_stops_with_web_app(monkeypatch):
+    from threading import Event
+
+    from meme_radar.workers import pumpfun_stream_worker
+
+    started = Event()
+
+    async def fake_collector(stop_event):
+        started.set()
+        await stop_event.wait()
+
+    monkeypatch.setenv("PUMPFUN_STREAM_ENABLED", "true")
+    monkeypatch.setattr(pumpfun_stream_worker, "run_collector", fake_collector)
+    with TestClient(web.app) as client:
+        assert client.get("/api/health").json()["pumpfun_stream_enabled"] is True
+        assert started.wait(timeout=2)

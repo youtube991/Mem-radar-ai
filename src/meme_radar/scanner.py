@@ -13,6 +13,8 @@ from meme_radar.providers.fourmeme import fetch_token_page
 from meme_radar.providers.geckoterminal import fetch_new_pools
 from meme_radar.providers.jupiter import fetch_recent_tokens
 from meme_radar.providers.pumpfun_rpc import fetch_recent_creations
+from meme_radar.providers.pumpfun_stream_store import fetch_stored_launches
+from meme_radar.providers.solana_token_risk import inspect_solana_token
 
 
 def _number(value: Any) -> float | None:
@@ -40,15 +42,22 @@ def _security_snapshot(token: dict[str, Any]) -> dict[str, Any]:
     audit = token.get("audit") or {}
     mint_disabled = audit.get("mintAuthorityDisabled")
     freeze_disabled = audit.get("freezeAuthorityDisabled")
+    evidence = token.get("security_evidence") or {}
     return {
-        "honeypot": None,
-        "sell_enabled": None,
-        "mint_authority_present": not mint_disabled if isinstance(mint_disabled, bool) else None,
-        "freeze_authority_present": not freeze_disabled if isinstance(freeze_disabled, bool) else None,
-        "lp_locked": None,
-        "top_holder_pct": audit.get("topHoldersPercentage"),
-        "deployer_pct": None,
-        "sell_tax_pct": None,
+        "honeypot": evidence.get("honeypot"),
+        "sell_enabled": evidence.get("sell_enabled"),
+        "mint_authority_present": evidence.get(
+            "mint_authority_present",
+            not mint_disabled if isinstance(mint_disabled, bool) else None,
+        ),
+        "freeze_authority_present": evidence.get(
+            "freeze_authority_present",
+            not freeze_disabled if isinstance(freeze_disabled, bool) else None,
+        ),
+        "lp_locked": evidence.get("lp_locked"),
+        "top_holder_pct": evidence.get("top_holder_pct", audit.get("topHoldersPercentage")),
+        "deployer_pct": evidence.get("deployer_pct"),
+        "sell_tax_pct": evidence.get("sell_tax_pct"),
     }
 
 
@@ -91,6 +100,7 @@ def scan_once(
     """Query read-only sources concurrently and return a discovery feed plus qualified ranks."""
     if not 1 <= limit_per_provider <= 100:
         raise ValueError("limit_per_provider must be between 1 and 100")
+    use_live_risk_provider = providers is None
     if providers is None:
         providers = {
             "gecko_solana": lambda: fetch_new_pools("solana", limit_per_provider),
@@ -100,6 +110,7 @@ def scan_once(
             "jupiter": fetch_recent_tokens,
             "fourmeme": lambda: fetch_token_page(page_size=limit_per_provider),
             "pumpfun_rpc": lambda: fetch_recent_creations(limit=min(limit_per_provider, 5)),
+            "pumpfun_stream_store": fetch_stored_launches,
         }
     provider_status: dict[str, dict[str, Any]] = {}
     records: dict[tuple[str, str], dict[str, Any]] = {}
@@ -130,6 +141,42 @@ def scan_once(
             except Exception as exc:  # noqa: BLE001 - isolate individual provider failures
                 provider_status[name] = {"ok": False, "count": 0, "errors": [str(exc)]}
                 warnings.append(f"{name}: provider unavailable")
+
+    # Enrich a bounded number of Solana candidates with on-chain mint and holder evidence.
+    # Public RPC is shared/rate-limited, so keep concurrency and request count conservative.
+    solana_records = [
+        record for record in records.values()
+        if str(record.get("chain", "")).lower() == "solana" and record.get("address")
+    ][:3] if use_live_risk_provider else []
+    risk_ok = 0
+    risk_errors = 0
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        risk_futures = {
+            pool.submit(
+                inspect_solana_token,
+                record["address"],
+                record.get("creator"),
+            ): record
+            for record in solana_records
+        }
+        for future in as_completed(risk_futures):
+            record = risk_futures[future]
+            try:
+                result = future.result()
+                if result.ok and result.items:
+                    record.update(result.items[0])
+                    risk_ok += 1
+                else:
+                    risk_errors += 1
+            except Exception:  # noqa: BLE001 - unknown security data remains unknown
+                risk_errors += 1
+    provider_status["solana_token_risk"] = {
+        "ok": risk_errors == 0,
+        "count": risk_ok,
+        "errors": ["One or more token risk lookups failed"] if risk_errors else [],
+        "attempted": len(solana_records),
+        "scope": "mint authorities and sampled holders; honeypot and LP lock remain unknown",
+    }
 
     now = datetime.now(UTC)
     watchlist = [_build_candidate(record, now) for record in records.values()]
