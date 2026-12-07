@@ -25,6 +25,30 @@ ALLOWED_EVIDENCE = {
 }
 
 
+def _sanitize_evidence_value(value: Any, *, depth: int = 0) -> Any:
+    """Bound untrusted provider values before they enter an external model prompt."""
+    if value is None or isinstance(value, (bool, int)):
+        return value
+    if isinstance(value, float):
+        return value if value == value and abs(value) != float("inf") else None
+    if isinstance(value, str):
+        return value[:500]
+    if depth >= 3:
+        return None
+    if isinstance(value, (list, tuple)):
+        return [
+            _sanitize_evidence_value(item, depth=depth + 1)
+            for item in value[:20]
+        ]
+    if isinstance(value, dict):
+        return {
+            str(key)[:80]: _sanitize_evidence_value(item, depth=depth + 1)
+            for key, item in list(value.items())[:20]
+            if isinstance(key, str)
+        }
+    return None
+
+
 def analyze_candidate(
     evidence: dict[str, Any],
     model_client: Callable[[dict[str, Any]], dict[str, Any]],
@@ -32,9 +56,20 @@ def analyze_candidate(
     """Ask an injected model to explain supplied evidence; never invent missing metrics."""
     if not callable(model_client):
         raise TypeError("model_client must be callable")
-    safe_evidence = {key: value for key, value in evidence.items() if key in ALLOWED_EVIDENCE}
+    if not isinstance(evidence, dict):
+        raise TypeError("evidence must be an object")
+    safe_evidence = {
+        key: _sanitize_evidence_value(value)
+        for key, value in evidence.items()
+        if key in ALLOWED_EVIDENCE
+    }
     required = ("chain", "address")
-    if any(not safe_evidence.get(key) for key in required):
+    if any(
+        not isinstance(safe_evidence.get(key), str)
+        or not safe_evidence[key]
+        or len(safe_evidence[key]) > 128
+        for key in required
+    ):
         return ModuleResult(
             module="ai_analysis",
             contract_version=CONTRACT_VERSION,
