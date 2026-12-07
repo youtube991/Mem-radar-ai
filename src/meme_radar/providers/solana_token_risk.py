@@ -31,7 +31,7 @@ def _account_bytes(account: Any) -> bytes | None:
     if not isinstance(account, dict):
         return None
     data = account.get("data")
-    if not isinstance(data, list) or len(data) < 1 or data[0] != "base64":
+    if not isinstance(data, list) or len(data) < 2 or data[0] != "base64" or not isinstance(data[1], str):
         return None
     try:
         return base64.b64decode(data[1], validate=True)
