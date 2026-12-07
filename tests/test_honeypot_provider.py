@@ -1,6 +1,6 @@
-import pytest
-
 from meme_radar.providers.honeypot import fetch_honeypot_check
+
+import pytest
 
 
 TOKEN = "0x" + "1" * 40
