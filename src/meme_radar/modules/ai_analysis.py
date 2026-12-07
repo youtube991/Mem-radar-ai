@@ -1,6 +1,7 @@
 """Evidence-constrained AI explanation adapter; model client is injected by the backend."""
 
 from collections.abc import Callable
+from math import isfinite
 from typing import Any
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
@@ -30,7 +31,7 @@ def _sanitize_evidence_value(value: Any, *, depth: int = 0) -> Any:
     if value is None or isinstance(value, (bool, int)):
         return value
     if isinstance(value, float):
-        return value if value == value and abs(value) != float("inf") else None
+        return value if isfinite(value) else None
     if isinstance(value, str):
         return value[:500]
     if depth >= 3:
