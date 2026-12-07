@@ -11,6 +11,7 @@ def test_launch_store_records_deduplicated_events_and_returns_latest(tmp_path):
         "creator": "creator-1",
         "transaction_signature": "signature-1",
         "observed_at": "2026-12-07T10:00:00+00:00",
+        "created_timestamp": 1796641200,
     }
     assert store.record(event) is True
     assert store.record(event) is False
@@ -18,6 +19,7 @@ def test_launch_store_records_deduplicated_events_and_returns_latest(tmp_path):
     assert len(rows) == 1
     assert rows[0]["address"] == "mint-1"
     assert rows[0]["symbol"] == "MEME"
+    assert rows[0]["observed_at"] == "2026-12-07T10:00:00+00:00"
 
 
 def test_launch_store_rejects_unbounded_query(tmp_path):
