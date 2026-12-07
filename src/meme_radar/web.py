@@ -284,7 +284,11 @@ def run() -> None:
 def recommendations(_authenticated: bool = Depends(require_dashboard_password)) -> dict:
     """Return immutable scan recommendation snapshots newest first."""
     items = _performance_store().list_recommendations(limit=250)
-    return {"count": len(items), "items": items, "storage": "local_sqlite_exportable"}
+    return {
+        "count": len(items),
+        "items": items,
+        "storage": "postgres" if os.getenv("DATABASE_URL") else "local_sqlite_exportable",
+    }
 
 
 @app.get("/api/recommendations/export.csv")
@@ -343,5 +347,6 @@ def performance(_authenticated: bool = Depends(require_dashboard_password)) -> d
         "winner_count": len(winners),
         "loser_count": len(losers),
         "items": items,
+        "storage": "postgres" if os.getenv("DATABASE_URL") else "local_sqlite_exportable",
         "note": "Returns exclude fees, slippage, liquidity and sellability. Drawdown uses recorded price observations only.",
     }
