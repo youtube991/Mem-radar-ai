@@ -1,7 +1,5 @@
 """Regression tests for strict, fail-closed security evidence validation."""
 
-import math
-
 import pytest
 
 from meme_radar.modules.security import SecurityThresholds, analyze_security
