@@ -157,24 +157,19 @@ def export_recommendations(_authenticated: bool = Depends(require_dashboard_pass
 
 @app.get("/api/performance")
 def performance(_authenticated: bool = Depends(require_dashboard_password)) -> dict:
-    """Return recommendation performance against the latest recorded checkpoint."""
-    items = _performance_store().list_performance(limit=250)
+    """Return recommendation performance against recorded elapsed checkpoints."""
+    store = _performance_store()
+    items = store.list_performance(limit=250)
+    summary = store.performance_summary()
     observed = [item for item in items if item["change_pct"] is not None]
     winners = [item for item in observed if item["change_pct"] > 0]
     losers = [item for item in observed if item["change_pct"] < 0]
-    returns = sorted(item["change_pct"] for item in observed)
-    median = None
-    if returns:
-        middle = len(returns) // 2
-        median = returns[middle] if len(returns) % 2 else (returns[middle - 1] + returns[middle]) / 2
     return {
+        **summary,
         "count": len(items),
-        "observed_count": len(observed),
+        "observed_count": summary["sample_size"],
         "winner_count": len(winners),
         "loser_count": len(losers),
-        "win_rate_pct": (len(winners) / len(observed) * 100) if observed else None,
-        "median_change_pct": median,
         "items": items,
-        "returns_are_price_only": True,
-        "note": "Fees, slippage, liquidity and sellability are not included.",
+        "note": "Returns exclude fees, slippage, liquidity and sellability. Drawdown uses recorded price observations only.",
     }
