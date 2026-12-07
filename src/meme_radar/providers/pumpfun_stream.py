@@ -73,7 +73,7 @@ async def stream_pumpfun_creations(
     stop_event: asyncio.Event,
     *,
     reconnect_delay: float = 2.0,
-    transaction_fetcher: Callable[..., object] = _rpc,
+    transaction_fetcher: Callable[..., object] | None = None,
 ) -> None:
     """Run until stopped; reconnect after transient failures and dedupe signatures.
 
@@ -123,16 +123,21 @@ async def stream_pumpfun_creations(
                         # Bounded memory; duplicate notifications after eviction are harmless.
                         seen = set(list(seen)[-_MAX_SEEN_SIGNATURES // 2:])
 
-                    transaction = await asyncio.to_thread(
-                        transaction_fetcher,
-                        http_rpc_url,
-                        "getTransaction",
-                        [signature, {
-                            "encoding": "json",
-                            "commitment": "confirmed",
-                            "maxSupportedTransactionVersion": 0,
-                        }],
-                    )
+                    transaction_params = [signature, {
+                        "encoding": "json",
+                        "commitment": "confirmed",
+                        "maxSupportedTransactionVersion": 0,
+                    }]
+                    if transaction_fetcher is None:
+                        from meme_radar.providers.http import post_json
+
+                        transaction = await asyncio.to_thread(
+                            _rpc, http_rpc_url, "getTransaction", transaction_params, post_json
+                        )
+                    else:
+                        transaction = await asyncio.to_thread(
+                            transaction_fetcher, http_rpc_url, "getTransaction", transaction_params
+                        )
                     if not isinstance(transaction, dict):
                         continue
                     for event in extract_create_events(transaction):
