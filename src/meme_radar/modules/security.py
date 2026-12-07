@@ -110,7 +110,18 @@ def analyze_security(
         f"Sell tax: {sell_tax:.2f}%" if sell_tax is not None else "")
 
     coverage = observed / total
-    if coverage < 0.5:
+    critical_checks = {
+        "honeypot": honeypot is False,
+        "sell_enabled": sell_enabled is True,
+        "lp_locked": lp_locked is True,
+    }
+    missing_critical_checks = tuple(key for key, passed in critical_checks.items() if not passed and evidence.get(key) is None)
+    critical_security_passed = all(critical_checks.values())
+
+    if missing_critical_checks:
+        verdict = "insufficient_data"
+        warnings.append("Critical sellability and liquidity-control checks are incomplete; candidate must not be ranked.")
+    elif coverage < 0.5:
         verdict = "insufficient_data"
         warnings.append("Security evidence coverage is below 50%; do not interpret this as low risk.")
     elif risk_score >= 50:
@@ -119,6 +130,8 @@ def analyze_security(
         verdict = "elevated_risk"
     else:
         verdict = "no_major_flag_detected"
+    if lp_locked is False and verdict not in {"critical_risk", "insufficient_data"}:
+        verdict = "elevated_risk"
 
     if honeypot is True or sell_enabled is False:
         verdict = "critical_risk"
@@ -134,6 +147,9 @@ def analyze_security(
             "evidence_coverage": round(coverage, 3),
             "observed_checks": observed,
             "total_checks": total,
+            "critical_security_passed": critical_security_passed,
+            "missing_critical_checks": missing_critical_checks,
+            "lp_locked_confirmed": lp_locked is True,
             "findings": tuple(findings),
             "disclaimer": "Automated checks can miss malicious behavior; absence of a flag is not proof of safety.",
         },),
