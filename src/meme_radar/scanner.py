@@ -96,6 +96,7 @@ def _build_candidate(record: dict[str, Any], now: datetime) -> dict[str, Any]:
         "security_evidence_coverage": security["evidence_coverage"],
         "critical_security_passed": security["critical_security_passed"],
         "missing_critical_checks": security["missing_critical_checks"],
+        "failed_critical_checks": security["failed_critical_checks"],
         "lp_locked_confirmed": security["lp_locked_confirmed"],
         "quote_age_seconds": quote_age,
     }
@@ -152,10 +153,17 @@ def scan_once(
 
     # Enrich a bounded number of Solana candidates with on-chain mint and holder evidence.
     # Public RPC is shared/rate-limited, so keep concurrency and request count conservative.
-    solana_records = [
-        record for record in records.values()
-        if str(record.get("chain", "")).lower() == "solana" and record.get("address")
-    ][:3] if use_live_risk_provider else []
+    solana_records = sorted(
+        (
+            record for record in records.values()
+            if str(record.get("chain", "")).lower() == "solana" and record.get("address")
+        ),
+        key=lambda record: (
+            -(_number(record.get("liquidity_usd")) or 0),
+            -(_number(record.get("volume_24h_usd")) or 0),
+            str(record.get("address") or ""),
+        ),
+    )[:3] if use_live_risk_provider else []
     risk_ok = 0
     risk_errors = 0
     with ThreadPoolExecutor(max_workers=1) as pool:
