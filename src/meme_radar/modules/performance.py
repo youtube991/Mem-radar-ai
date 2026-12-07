@@ -35,7 +35,7 @@ class RecommendationSnapshot:
     risk_level: str | None = None
     analysis_snapshot: dict[str, Any] = field(default_factory=dict)
     recommendation_id: str = field(default_factory=lambda: str(uuid.uuid4()))
-    recommended_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    recommended_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def validate(self) -> None:
         if not self.chain.strip() or not self.token_address.strip() or not self.symbol.strip():
@@ -56,7 +56,7 @@ class PriceObservation:
     recommendation_id: str
     price_usd: float
     price_source: str
-    observed_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    observed_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     checkpoint: str = "manual"
     liquidity_usd: float | None = None
     volume_24h_usd: float | None = None
