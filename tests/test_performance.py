@@ -12,7 +12,7 @@ from meme_radar.modules.performance import (
 
 
 def make_snapshot(**overrides):
-    values = {
+    values = dict(
         chain="solana",
         token_address="TokenAddress123",
         symbol="TEST",
@@ -24,7 +24,7 @@ def make_snapshot(**overrides):
         risk_level="high",
         analysis_snapshot={"liquidity_usd": 25000, "holder_concentration_pct": 18},
         recommended_at=datetime(2026, 12, 1, tzinfo=UTC),
-    }
+    )
     values.update(overrides)
     return RecommendationSnapshot(**values)
 
