@@ -27,6 +27,7 @@ def make_snapshot(**overrides):
     values.update(overrides)
     return RecommendationSnapshot(**values)
 
+
 def test_saves_original_recommendation_and_calculates_later_return(tmp_path):
     store = PerformanceStore(tmp_path / "performance.sqlite")
     snapshot = make_snapshot()
