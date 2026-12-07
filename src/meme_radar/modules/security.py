@@ -1,0 +1,131 @@
+"""Evidence-based, read-only token risk checks. Missing evidence is never treated as safe."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
+
+
+@dataclass(frozen=True, slots=True)
+class SecurityThresholds:
+    elevated_holder_pct: float = 20.0
+    elevated_deployer_pct: float = 10.0
+    high_tax_pct: float = 10.0
+
+
+def _number(value: Any, key: str) -> float | None:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValueError(f"{key} must be numeric, not boolean")
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{key} must be numeric") from exc
+    if parsed < 0:
+        raise ValueError(f"{key} cannot be negative")
+    return parsed
+
+
+def analyze_security(
+    evidence: dict[str, Any],
+    thresholds: SecurityThresholds | None = None,
+) -> ModuleResult:
+    """Evaluate supplied evidence only; this module performs no chain/API calls."""
+    thresholds = thresholds or SecurityThresholds()
+    findings: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    risk_score = 0
+    observed = 0
+    total = 8
+
+    def add(key: str, value: Any, points: int, bad: bool, detail: str) -> None:
+        nonlocal risk_score, observed
+        if value is None:
+            findings.append({"key": key, "status": "unknown", "risk_points": None, "detail": "Evidence unavailable"})
+            return
+        observed += 1
+        applied = points if bad else 0
+        risk_score += applied
+        findings.append({
+            "key": key,
+            "status": "risk" if bad else "no_flag",
+            "risk_points": applied,
+            "detail": detail,
+        })
+
+    honeypot = evidence.get("honeypot")
+    if honeypot not in (None, True, False):
+        raise ValueError("honeypot must be true, false, or null")
+    add("honeypot", honeypot, 100, honeypot is True, "Sell simulation indicates honeypot" if honeypot else "No honeypot flag in supplied simulation")
+
+    sell_enabled = evidence.get("sell_enabled")
+    if sell_enabled not in (None, True, False):
+        raise ValueError("sell_enabled must be true, false, or null")
+    add("sell_enabled", sell_enabled, 100, sell_enabled is False, "Selling is reported disabled" if sell_enabled is False else "Selling is reported enabled")
+
+    mint_authority = evidence.get("mint_authority_present")
+    if mint_authority not in (None, True, False):
+        raise ValueError("mint_authority_present must be true, false, or null")
+    add("mint_authority_present", mint_authority, 15, mint_authority is True, "Mint authority remains active" if mint_authority else "No active mint authority reported")
+
+    freeze_authority = evidence.get("freeze_authority_present")
+    if freeze_authority not in (None, True, False):
+        raise ValueError("freeze_authority_present must be true, false, or null")
+    add("freeze_authority_present", freeze_authority, 15, freeze_authority is True, "Freeze authority remains active" if freeze_authority else "No active freeze authority reported")
+
+    lp_locked = evidence.get("lp_locked")
+    if lp_locked not in (None, True, False):
+        raise ValueError("lp_locked must be true, false, or null")
+    add("lp_locked", lp_locked, 15, lp_locked is False, "Liquidity is reported unlocked" if lp_locked is False else "Liquidity is reported locked")
+
+    top_holder = _number(evidence.get("top_holder_pct"), "top_holder_pct")
+    if top_holder is not None and top_holder > 100:
+        raise ValueError("top_holder_pct cannot exceed 100")
+    add("top_holder_pct", top_holder, 15, top_holder is not None and top_holder >= thresholds.elevated_holder_pct,
+        f"Largest holder share: {top_holder:.2f}%" if top_holder is not None else "")
+
+    deployer = _number(evidence.get("deployer_pct"), "deployer_pct")
+    if deployer is not None and deployer > 100:
+        raise ValueError("deployer_pct cannot exceed 100")
+    add("deployer_pct", deployer, 15, deployer is not None and deployer >= thresholds.elevated_deployer_pct,
+        f"Deployer share: {deployer:.2f}%" if deployer is not None else "")
+
+    sell_tax = _number(evidence.get("sell_tax_pct"), "sell_tax_pct")
+    if sell_tax is not None and sell_tax > 100:
+        raise ValueError("sell_tax_pct cannot exceed 100")
+    add("sell_tax_pct", sell_tax, 15, sell_tax is not None and sell_tax > thresholds.high_tax_pct,
+        f"Sell tax: {sell_tax:.2f}%" if sell_tax is not None else "")
+
+    coverage = observed / total
+    if coverage < 0.5:
+        verdict = "insufficient_data"
+        warnings.append("Security evidence coverage is below 50%; do not interpret this as low risk.")
+    elif risk_score >= 50:
+        verdict = "high_risk"
+    elif risk_score >= 20:
+        verdict = "elevated_risk"
+    else:
+        verdict = "no_major_flag_detected"
+
+    if honeypot is True or sell_enabled is False:
+        verdict = "critical_risk"
+        risk_score = 100
+
+    return ModuleResult(
+        module="security",
+        contract_version=CONTRACT_VERSION,
+        ok=True,
+        items=({
+            "risk_score": risk_score if observed else None,
+            "verdict": verdict,
+            "evidence_coverage": round(coverage, 3),
+            "observed_checks": observed,
+            "total_checks": total,
+            "findings": tuple(findings),
+            "disclaimer": "Automated checks can miss malicious behavior; absence of a flag is not proof of safety.",
+        },),
+        warnings=tuple(warnings),
+    )
