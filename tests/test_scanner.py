@@ -86,3 +86,12 @@ def test_missing_or_future_market_timestamp_is_not_treated_as_fresh():
     candidate = data["watchlist"][0]
     assert candidate["quote_age_seconds"] > 300
     assert candidate["age_minutes"] is None
+
+
+def test_provider_status_reports_latency_and_check_time():
+    data = scan_once({"healthy": lambda: result({"chain": "base", "address": "0x123"})})
+    status = data["providers"]["healthy"]
+    assert status["status"] == "ok"
+    assert status["latency_ms"] >= 0
+    assert status["checked_at"]
+    assert status["last_success_at"] == status["checked_at"]
