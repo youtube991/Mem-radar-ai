@@ -129,7 +129,8 @@ def _build_candidate(record: dict[str, Any], now: datetime) -> dict[str, Any]:
         "critical_security_passed": security["critical_security_passed"],
         "missing_critical_checks": security["missing_critical_checks"],
         "failed_critical_checks": security["failed_critical_checks"],
-        "lp_locked_confirmed": security["lp_locked_confirmed"],
+        "lp_lock_evidence_passed": security["lp_lock_evidence_passed"],
+        "lp_lock_evidence_scope": record.get("goplus_lp_lock_scope") or "unknown",
         "quote_age_seconds": quote_age,
     }
 
