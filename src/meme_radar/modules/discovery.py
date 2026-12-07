@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Iterable, Protocol
+from collections.abc import Iterable
+from datetime import datetime
+from typing import Any, Protocol
 
-from meme_radar.contracts import ModuleResult, TokenCandidate, CONTRACT_VERSION
+from meme_radar.contracts import CONTRACT_VERSION, ModuleResult, TokenCandidate
 
 
 class DiscoveryProvider(Protocol):
@@ -32,7 +33,7 @@ def normalize_record(raw: dict[str, Any], provider: str) -> TokenCandidate:
         raise ValueError("record requires non-empty chain and address")
     first_seen = raw.get("first_seen_at")
     if isinstance(first_seen, str):
-        first_seen = datetime.fromisoformat(first_seen.replace("Z", "+00:00"))
+        first_seen = datetime.fromisoformat(first_seen)
     if first_seen is not None and not isinstance(first_seen, datetime):
         raise ValueError("first_seen_at must be an ISO timestamp or datetime")
     return TokenCandidate(
@@ -77,7 +78,7 @@ def discover(providers: Iterable[DiscoveryProvider], config: DiscoveryConfig | N
                         candidates[key] = candidate
                 except (TypeError, ValueError) as exc:
                     warnings.append(f"{provider.name}: invalid record skipped ({exc})")
-        except Exception as exc:  # isolate a provider failure from healthy providers
+        except Exception as exc:  # noqa: BLE001 - isolate arbitrary provider failures
             errors.append(f"{provider.name}: provider failed ({type(exc).__name__})")
 
     return ModuleResult(
