@@ -33,6 +33,8 @@ def test_scan_merges_sources_and_does_not_rank_incomplete_security_evidence():
     assert data["discovered_count"] == 1
     assert data["watchlist"][0]["sources"] == ["gecko", "jupiter"]
     assert data["qualified_count"] == 0
+    assert data["providers"]["solana_token_risk"]["status"] == "partial"
+    assert data["providers"]["solana_token_risk"]["not_inspected_or_failed"] == 1
     assert data["trading_enabled"] is False
 
 
