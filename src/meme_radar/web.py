@@ -1,8 +1,11 @@
 """Mobile-first, read-only Meme Radar AI web application."""
 
+import asyncio
 import csv
 import io
+import logging
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 from secrets import compare_digest
 from threading import Lock
@@ -16,7 +19,32 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from meme_radar.modules.performance import PerformanceStore, RecommendationSnapshot
 from meme_radar.scanner import scan_once
 
-app = FastAPI(title="Meme Radar AI", docs_url=None, redoc_url=None)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    stream_task = None
+    stop_event = None
+    if os.getenv("PUMPFUN_STREAM_ENABLED", "false").lower() == "true":
+        from meme_radar.workers.pumpfun_stream_worker import run_collector
+
+        stop_event = asyncio.Event()
+        stream_task = asyncio.create_task(run_collector(stop_event))
+        logger.info("Pump.fun WebSocket collector enabled")
+    try:
+        yield
+    finally:
+        if stop_event is not None and stream_task is not None:
+            stop_event.set()
+            try:
+                await asyncio.wait_for(stream_task, timeout=10)
+            except TimeoutError:
+                stream_task.cancel()
+                await asyncio.gather(stream_task, return_exceptions=True)
+
+
+app = FastAPI(title="Meme Radar AI", docs_url=None, redoc_url=None, lifespan=lifespan)
 _basic = HTTPBasic(auto_error=False)
 
 
