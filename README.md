@@ -59,3 +59,5 @@ Each module has deterministic offline tests. CI runs Ruff and pytest. A passing 
 - Durable performance history supports optional PostgreSQL via `DATABASE_URL` and the `postgres` extra. SQLite remains the local fallback. A zero-cost Neon Free database is one possible host; its current quotas and scale-to-zero behavior still apply.
 
 - Optional hourly checkpoint scheduler: after deployment, set GitHub Actions secrets `MEME_RADAR_URL` and `MEME_RADAR_PASSWORD`. The workflow skips safely while these are absent and calls only the read-only `/api/scan` endpoint when configured.
+
+- `render.yaml` defines a separate Free-tier Frankfurt web service with auto-deploy disabled. It is a blueprint only; no Render service is created or deployed. Production mode refuses public access until `DASHBOARD_PASSWORD` is set.
