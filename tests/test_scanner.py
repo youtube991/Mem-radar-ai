@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
 from meme_radar.scanner import _security_snapshot, scan_once
 
@@ -95,3 +97,30 @@ def test_provider_status_reports_latency_and_check_time():
     assert status["latency_ms"] >= 0
     assert status["checked_at"]
     assert status["last_success_at"] == status["checked_at"]
+
+
+def test_market_merge_uses_newest_quote_and_ignores_metadata_only_timestamp():
+    now = datetime.now(UTC)
+    old = (now - timedelta(seconds=60)).isoformat()
+    newer = (now - timedelta(seconds=5)).isoformat()
+    data = scan_once({
+        "older": lambda: result({
+            "chain": "solana", "address": "SameToken", "source": "older",
+            "price_usd": 0.1, "liquidity_usd": 10000,
+            "volume_24h_usd": 20000, "observed_at": old,
+        }),
+        "newer": lambda: result({
+            "chain": "solana", "address": "SameToken", "source": "newer",
+            "price_usd": 0.2, "liquidity_usd": 20000,
+            "volume_24h_usd": 40000, "observed_at": newer,
+        }),
+        "metadata": lambda: result({
+            "chain": "solana", "address": "SameToken", "source": "metadata",
+            "observed_at": now.isoformat(),
+            "audit": {"mintAuthorityDisabled": True},
+        }),
+    })
+    token = data["watchlist"][0]
+    assert token["price_usd"] == 0.2
+    assert token["market_data_source"] == "newer"
+    assert token["market_data_observed_at"] == newer
