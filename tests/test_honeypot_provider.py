@@ -60,3 +60,16 @@ def test_unsupported_chain_is_rejected_without_network(chain):
 def test_invalid_address_is_rejected_without_network():
     with pytest.raises(ValueError, match="20-byte EVM"):
         fetch_honeypot_check("base", "not-an-address", transport=lambda *_args, **_kwargs: None)
+
+
+def test_full_sell_tax_is_explicitly_not_sellable():
+    def fake(*_args, **_kwargs):
+        return {
+            "simulationSuccess": True,
+            "honeypotResult": {"isHoneypot": False},
+            "simulationResult": {"sellTax": 1},
+        }
+
+    item = fetch_honeypot_check("eth", TOKEN, transport=fake).items[0]
+    assert item["security_evidence"]["sell_tax_pct"] == 100
+    assert item["security_evidence"]["sell_enabled"] is False
