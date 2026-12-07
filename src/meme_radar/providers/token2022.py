@@ -45,6 +45,8 @@ SENSITIVE_EXTENSIONS = {
     "pausable_config",
     "pausable_account",
     "permissioned_burn",
+    "mint_close_authority",
+    "interest_bearing_config",
 }
 
 
