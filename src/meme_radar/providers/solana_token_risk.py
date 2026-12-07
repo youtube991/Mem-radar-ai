@@ -81,17 +81,7 @@ def inspect_solana_token(
     # Token-2022 keeps the first 82 mint bytes compatible with SPL Token.
     # Decode its TLV extension area conservatively; unknown/sensitive extensions
     # remain explicitly unreviewed and never count as a positive sellability check.
-    token_2022_extension_report = (
-        decode_mint_extensions(mint_data)
-        if is_token_2022
-        else {
-            "extensions_present": False,
-            "extensions_reviewed": None,
-            "extension_names": [],
-            "unknown_extension_types": [],
-            "sensitive_extensions": [],
-        }
-    )
+    token_2022_extension_report = decode_mint_extensions(mint_data) if is_token_2022 else None
 
     mint_authority = _coption_pubkey(mint_data, 0)
     supply = int.from_bytes(mint_data[36:44], "little")
@@ -167,8 +157,8 @@ def inspect_solana_token(
             "freeze_authority": freeze_authority,
             "token_supply_raw": supply,
             "token_program": token_program,
-            "token_2022_extensions_present": token_2022_extension_report["extensions_present"],
-            "token_2022_extensions_reviewed": token_2022_extension_report["extensions_reviewed"],
+            "token_2022_extensions_present": bool(token_2022_extension_report and token_2022_extension_report["extensions_present"]),
+            "token_2022_extensions_reviewed": token_2022_extension_report["extensions_reviewed"] if token_2022_extension_report else None,
             "token_2022_extension_report": token_2022_extension_report,
             "token_decimals": decimals,
             "top_holder_pct": round(top_holder_pct, 4) if top_holder_pct is not None else None,
@@ -180,7 +170,8 @@ def inspect_solana_token(
         },),
         warnings=(
             (token_2022_extension_report.get("parse_warning") or "Token-2022 extension review is incomplete.",)
-            if token_2022_extension_report.get("extensions_present")
+            if token_2022_extension_report
+            and token_2022_extension_report.get("extensions_present")
             and not token_2022_extension_report.get("extensions_reviewed") else ()
         ),
     )
