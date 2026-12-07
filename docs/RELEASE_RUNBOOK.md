@@ -54,7 +54,7 @@ The hourly workflow skips safely while either secret is absent. Once configured,
 3. Review provider status, request latency, last-check time, and warnings.
 4. Confirm missing security evidence leaves candidates unranked; do not relax the critical gate just to fill five slots.
 5. Verify Jupiter sale simulation says `passed` only when a public holder's token balance decreases in RPC simulation.
-6. Confirm GoPlus LP evidence is scoped to the largest reported pool and does not claim secondary pools are locked.
+6. Confirm the dashboard labels GoPlus LP status as provider-reported evidence for the largest reported pool only; it is not independent on-chain proof and does not cover secondary pools.
 7. Confirm recommendation and performance CSV exports work.
 8. Confirm an hourly scheduled run records due checkpoints in PostgreSQL.
 
