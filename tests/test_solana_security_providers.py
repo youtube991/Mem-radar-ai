@@ -1,8 +1,5 @@
 from meme_radar.providers.rugcheck import fetch_rugcheck_summary
-from meme_radar.providers.solana_sellability import (
-    SOL_MINT,
-    fetch_jupiter_sell_route,
-)
+from meme_radar.providers.solana_sellability import SOL_MINT, fetch_jupiter_sell_route
 
 
 MINT = "So11111111111111111111111111111111111111112"
