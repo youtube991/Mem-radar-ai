@@ -2,7 +2,6 @@
 
 from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
 from meme_radar.providers.http import get_json
@@ -21,7 +20,7 @@ def fetch_new_pools(
         raise ValueError("limit must be between 1 and 100")
     payload = transport(f"{BASE_URL}/networks/{network}/new_pools", {"include": "base_token,quote_token,dex"})
     if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
-        raise ValueError("unexpected GeckoTerminal response")
+        raise TypeError("unexpected GeckoTerminal response")
     included = payload.get("included") or []
     tokens = {
         item.get("id"): item.get("attributes", {})
