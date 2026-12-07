@@ -83,7 +83,7 @@ def test_duplicate_extension_type_is_rejected():
 def test_truncated_tlv_is_rejected():
     _assert_raises(
         "value is truncated",
-        lambda: decode_mint_extensions(bytes(166) + b"\\x01\\x00\\x04\\x00x"),
+        lambda: decode_mint_extensions(bytes(165) + b"\\x01" + b"\\x01\\x00\\x04\\x00x"),
     )
 
 
