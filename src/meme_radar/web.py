@@ -121,7 +121,7 @@ def home(_authenticated: bool = Depends(require_dashboard_password)) -> str:
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok", "mode": "read_only", "trading_enabled": False}
+    return {"status": "ok", "mode": "read_only", "trading_enabled": False, "pumpfun_stream_enabled": os.getenv("PUMPFUN_STREAM_ENABLED", "false").lower() == "true"}
 
 
 @app.get("/api/scan")
