@@ -59,7 +59,7 @@ def normalize_quote(raw: dict[str, Any], source: str, *, now: datetime | None = 
 
     observed = raw.get("observed_at")
     if isinstance(observed, str):
-        observed = datetime.fromisoformat(observed.replace("Z", "+00:00"))
+        observed = datetime.fromisoformat(observed)
     if observed is None:
         raise ValueError("observed_at is required; undated quotes are not accepted")
     if not isinstance(observed, datetime) or observed.tzinfo is None:
