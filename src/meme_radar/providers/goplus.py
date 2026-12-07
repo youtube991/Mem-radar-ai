@@ -95,6 +95,7 @@ def _lp_holder_evidence(
             "lp_locked_pct_reported": None,
             "lp_holder_coverage_pct": None,
             "lp_unlocked_pct_reported": None,
+            "lp_unresolved_pct_reported": None,
             "lp_holder_evidence_count": 0,
         }
 
