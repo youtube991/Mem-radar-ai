@@ -226,8 +226,8 @@ class PerformanceStore:
                     ORDER BY r2.recommended_at DESC LIMIT 1
                 )
                 ORDER BY r.recommended_at ASC
-                LIMIT ?
-            """, (limit * 5,)).fetchall()
+                LIMIT 10000
+            """).fetchall()
             for row in rows:
                 recommended_at = datetime.fromisoformat(row["recommended_at"])
                 elapsed_seconds = (
