@@ -57,7 +57,7 @@ def test_permanent_delegate_transfer_hook_and_pausable_are_detected():
         _mint_with_extensions(
             (12, b"\x03" * 32),
             (14, b"\x00" * 32 + b"\x04" * 32),
-            (25, b"\x05" * 32 + b"\x01"),
+            (26, b"\x05" * 32 + b"\x01"),
         )
     )
     assert report["permanent_delegate_present"] is True
@@ -94,14 +94,14 @@ def test_unexpected_trailing_bytes_without_mint_marker_remain_unreviewed():
 
 
 def test_account_only_extension_in_mint_is_flagged_for_manual_review():
-    report = decode_mint_extensions(_mint_with_extensions((26, b"\x00")))
+    report = decode_mint_extensions(_mint_with_extensions((27, b"\x00")))
     assert report["unexpected_account_extensions"] == ["pausable_account"]
     assert report["extensions_reviewed"] is False
 
 
 def test_confidential_mint_burn_and_permissioned_burn_are_sensitive():
     report = decode_mint_extensions(
-        _mint_with_extensions((23, b"\x00" * 8), (27, b"\x00" * 8))
+        _mint_with_extensions((24, b"\x00" * 8), (28, b"\x00" * 8))
     )
     assert "confidential_mint_burn" in report["sensitive_extensions"]
     assert "permissioned_burn" in report["sensitive_extensions"]
@@ -115,4 +115,28 @@ def test_mint_close_and_interest_bearing_extensions_require_review():
     ))
     assert "mint_close_authority" in report["sensitive_extensions"]
     assert "interest_bearing_config" in report["sensitive_extensions"]
+    assert report["extensions_reviewed"] is False
+
+
+def test_latest_extension_discriminants_are_mapped_to_the_correct_names():
+    report = decode_mint_extensions(
+        _mint_with_extensions(
+            (23, b"\x00" * 8),
+            (24, b"\x00" * 8),
+            (25, b"\x00" * 52),
+            (26, b"\x00" * 32 + b"\x01"),
+            (27, b""),
+            (28, b"\x00" * 8),
+        )
+    )
+    assert report["extension_names"] == [
+        "token_group_member",
+        "confidential_mint_burn",
+        "scaled_ui_amount",
+        "pausable_config",
+        "pausable_account",
+        "permissioned_burn",
+    ]
+    assert "pausable_config" in report["sensitive_extensions"]
+    assert "permissioned_burn" in report["sensitive_extensions"]
     assert report["extensions_reviewed"] is False
