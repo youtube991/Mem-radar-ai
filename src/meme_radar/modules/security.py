@@ -51,7 +51,9 @@ def analyze_security(
     observed = 0
     is_token_2022 = evidence.get("token_program") == "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
     is_solana = str(evidence.get("chain") or "").lower() == "solana"
-    total = 8 + int(is_token_2022) + int(is_solana)
+    evm_flags_value = evidence.get("evm_contract_flags")
+    evm_flags = evm_flags_value if isinstance(evm_flags_value, dict) else {}
+    total = 8 + int(is_token_2022) + int(is_solana) + len(evm_flags)
 
     def add(key: str, value: Any, points: int, bad: bool, detail: str) -> None:
         nonlocal risk_score, observed
@@ -124,6 +126,28 @@ def analyze_security(
         raise ValueError("sell_tax_pct cannot exceed 100")
     add("sell_tax_pct", sell_tax, 15, sell_tax is not None and sell_tax > thresholds.high_tax_pct,
         f"Sell tax: {sell_tax:.2f}%" if sell_tax is not None else "")
+
+    evm_flag_risks = {
+        "hidden_owner": (25, "Hidden contract owner reported"),
+        "owner_change_balance": (30, "Owner can reportedly alter holder balances"),
+        "selfdestruct": (25, "Contract exposes self-destruct behavior"),
+        "external_call": (15, "Contract can make external calls"),
+        "is_blacklisted": (20, "Token supports holder blacklisting"),
+        "transfer_pausable": (20, "Token transfers can reportedly be paused"),
+        "cannot_buy": (100, "Buying is reported disabled"),
+        "trading_cooldown": (10, "Trading cooldown is reported"),
+        "anti_whale_modifiable": (10, "Anti-whale limits can reportedly be modified"),
+        "slippage_modifiable": (10, "Slippage controls can reportedly be modified"),
+        "is_proxy": (10, "Contract uses proxy behavior; implementation/admin risk requires review"),
+        "is_open_source": (20, "Contract source is reported not open source"),
+    }
+    for flag, (points, detail) in evm_flag_risks.items():
+        if flag not in evm_flags:
+            continue
+        value = evm_flags[flag]
+        if value is not None and type(value) is not bool:
+            raise ValueError(f"evm_contract_flags.{flag} must be true, false, or null")
+        add(f"evm_{flag}", value, points, value is True if flag != "is_open_source" else value is False, detail)
 
     solana_mint_inspection_completed = evidence.get("solana_mint_inspection_completed")
     if is_solana:
