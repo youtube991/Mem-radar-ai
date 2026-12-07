@@ -305,7 +305,14 @@ def scan_once(
                             **old_evidence,
                             **{key: value for key, value in new_evidence.items() if value is not None},
                         }
-                        record.update({key: value for key, value in item.items() if key != "security_evidence"})
+                        record["security_evidence_sources"] = {
+                            **(record.get("security_evidence_sources") or {}),
+                            **(item.get("security_evidence_sources") or {}),
+                        }
+                        record.update({
+                            key: value for key, value in item.items()
+                            if key not in {"security_evidence", "security_evidence_sources"}
+                        })
                         goplus_solana_ok += 1
                         warnings.extend(result.warnings)
                     else:
@@ -398,7 +405,14 @@ def scan_once(
                             **old_evidence,
                             **{key: value for key, value in new_evidence.items() if value is not None},
                         }
-                        record.update({key: value for key, value in item.items() if key != "security_evidence"})
+                        record["security_evidence_sources"] = {
+                            **(record.get("security_evidence_sources") or {}),
+                            **(item.get("security_evidence_sources") or {}),
+                        }
+                        record.update({
+                            key: value for key, value in item.items()
+                            if key not in {"security_evidence", "security_evidence_sources"}
+                        })
                         goplus_evm_ok += 1
                         warnings.extend(result.warnings)
                     else:
