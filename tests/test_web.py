@@ -24,3 +24,52 @@ def test_dashboard_password_protects_ui_and_scan(monkeypatch):
     assert client.get("/").status_code == 401
     assert client.get("/api/scan").status_code == 401
     assert client.get("/", auth=("admin", "test-only-password")).status_code == 200
+
+
+
+def test_scan_records_recommendation_history_and_csv_backup(monkeypatch, tmp_path):
+    monkeypatch.setenv("PERFORMANCE_DB_PATH", str(tmp_path / "history.sqlite3"))
+    monkeypatch.delenv("DASHBOARD_PASSWORD", raising=False)
+    monkeypatch.setattr(web, "scan_once", lambda: {
+        "scanned_at": "2026-12-07T12:00:00+00:00",
+        "providers": {},
+        "discovered_count": 1,
+        "qualified_count": 1,
+        "watchlist": [],
+        "top_candidates": [{
+            "chain": "solana",
+            "address": "TokenAddress123",
+            "symbol": "TEST",
+            "price_usd": 0.00125,
+            "sources": ["jupiter"],
+            "score": 81.5,
+            "security_verdict": "low_risk_evidence",
+            "liquidity_usd": 50000,
+        }],
+        "warnings": [],
+        "execution_mode": "read_only",
+        "trading_enabled": False,
+    })
+    client = TestClient(web.app)
+    scan_response = client.get("/api/scan")
+    assert scan_response.status_code == 200
+
+    history = client.get("/api/recommendations")
+    assert history.status_code == 200
+    body = history.json()
+    assert body["count"] == 1
+    assert body["items"][0]["token_address"] == "TokenAddress123"
+    assert body["items"][0]["recommended_price_usd"] == 0.00125
+
+    backup = client.get("/api/recommendations/export.csv")
+    assert backup.status_code == 200
+    assert "TokenAddress123" in backup.text
+    assert "recommendation_id" in backup.text
+
+
+def test_recommendation_endpoints_require_password(monkeypatch, tmp_path):
+    monkeypatch.setenv("DASHBOARD_PASSWORD", "test-only-password")
+    monkeypatch.setenv("PERFORMANCE_DB_PATH", str(tmp_path / "history.sqlite3"))
+    client = TestClient(web.app)
+    assert client.get("/api/recommendations").status_code == 401
+    assert client.get("/api/recommendations/export.csv").status_code == 401
