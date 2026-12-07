@@ -4,6 +4,7 @@ from meme_radar.providers.solana_token_risk import (
     TOKEN_2022_PROGRAM_ID,
     TOKEN_PROGRAM_ID,
     inspect_solana_token,
+    _account_bytes,
 )
 
 
@@ -126,3 +127,9 @@ def test_supports_token_2022_mint_without_extension_tlv():
     assert item["token_program"] == TOKEN_2022_PROGRAM_ID
     assert item["token_2022_extensions_present"] is False
     assert item["security_evidence"]["mint_authority_present"] is True
+
+
+def test_malformed_rpc_account_data_returns_unknown_without_crashing():
+    assert _account_bytes({"data": ["base64"]}) is None
+    assert _account_bytes({"data": ["base64", None]}) is None
+    assert _account_bytes({"data": ["base64", "%%%"]}) is None
