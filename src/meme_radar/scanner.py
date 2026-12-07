@@ -282,12 +282,23 @@ def scan_once(
                     risk_errors += 1
             except Exception:  # noqa: BLE001 - unknown security data remains unknown
                 risk_errors += 1
+    solana_inspection_incomplete = len(all_solana_records) - risk_ok
+    solana_risk_errors = ["One or more token risk lookups failed"] if risk_errors else []
+    if solana_inspection_incomplete and not risk_errors:
+        solana_risk_errors.append("Some Solana candidates were not inspected and remain excluded")
+    if solana_inspection_incomplete:
+        warnings.append(
+            f"Solana mint inspection incomplete for {solana_inspection_incomplete} candidate(s); those candidates are excluded from ranking."
+        )
     provider_status["solana_token_risk"] = {
-        "ok": risk_errors == 0,
+        "ok": solana_inspection_incomplete == 0,
+        "status": "ok" if solana_inspection_incomplete == 0 else "partial",
         "count": risk_ok,
-        "errors": ["One or more token risk lookups failed"] if risk_errors else [],
+        "errors": solana_risk_errors,
+        "discovered": len(all_solana_records),
         "attempted": len(solana_records),
-        "scope": "mint authorities, sampled holders and Token-2022 extensions; honeypot and verified LP lock remain unknown",
+        "not_inspected_or_failed": solana_inspection_incomplete,
+        "scope": "mint authorities, sampled holders and Token-2022 extensions; at most three Solana candidates inspected per scan; honeypot and verified LP lock remain unknown",
     }
 
     # RugCheck adds independent risk context. Its LP percentage is never
