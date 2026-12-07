@@ -1,7 +1,7 @@
 """Four.meme BNB Chain read-only token-list adapter."""
 
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
@@ -28,7 +28,7 @@ def fetch_token_page(
         data = data.get("list") or data.get("records") or []
     if not isinstance(data, list):
         raise ValueError("unexpected Four.meme token-list payload")
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     candidates = []
     for token in data:
         if not isinstance(token, dict):
