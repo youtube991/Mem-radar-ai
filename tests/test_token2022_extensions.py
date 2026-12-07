@@ -140,3 +140,13 @@ def test_latest_extension_discriminants_are_mapped_to_the_correct_names():
     assert "pausable_config" in report["sensitive_extensions"]
     assert "permissioned_burn" in report["sensitive_extensions"]
     assert report["extensions_reviewed"] is False
+
+
+def test_all_known_account_only_extensions_are_not_misread_as_mint_extensions():
+    account_only_types = (2, 5, 7, 8, 11, 13, 15, 17, 27)
+    report = decode_mint_extensions(
+        _mint_with_extensions(*((extension_type, b"\x00") for extension_type in account_only_types))
+    )
+    assert len(report["unexpected_account_extensions"]) == len(account_only_types)
+    assert report["extensions_reviewed"] is False
+    assert report["unknown_extension_types"] == []
