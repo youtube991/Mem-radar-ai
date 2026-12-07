@@ -33,3 +33,9 @@ No wallet connection, private-key storage, transaction signing, order execution,
 - Metadata-only responses cannot refresh the timestamp of an older price quote.
 - Missing, malformed, naive, or materially future timestamps are treated as stale; stale market data is excluded from ranking.
 - The dashboard exposes source-provider latency and last check time. This measures the app's request/response time, not the upstream exchange's internal update time.
+
+## AI explanation boundary
+- AI calls are disabled unless `AI_API_KEY` and `AI_MODEL` are configured; `AI_BASE_URL` optionally selects an OpenAI-compatible endpoint.
+- The model receives an explicit allowlist of market and security evidence. Public holder wallet addresses, private-key-like fields, and other unapproved fields are not forwarded.
+- The deterministic ranking is computed before AI explanations. AI output cannot change scores, eligibility, or ordering.
+- AI responses are schema-validated and shown as explanations with a disclaimer; model errors do not hide the deterministic scan.
