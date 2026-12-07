@@ -6,8 +6,8 @@ import json
 import os
 from collections.abc import Callable
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
 from typing import Any
+from urllib.request import Request, urlopen
 
 from meme_radar.modules.ai_analysis import analyze_candidate
 
@@ -28,7 +28,7 @@ def _post_json(url: str, headers: dict[str, str], payload: dict[str, Any], timeo
     except (URLError, TimeoutError, OSError):
         raise RuntimeError("AI provider connection failed or timed out") from None
     if not isinstance(decoded, dict):
-        raise ValueError("AI provider returned an invalid JSON envelope")
+        raise TypeError("AI provider returned an invalid JSON envelope")
     return decoded
 
 
@@ -92,5 +92,5 @@ def _request_model(
     except (KeyError, IndexError, TypeError, json.JSONDecodeError):
         raise ValueError("AI provider response did not contain valid JSON analysis") from None
     if not isinstance(parsed, dict):
-        raise ValueError("AI provider analysis must be a JSON object")
+        raise TypeError("AI provider analysis must be a JSON object")
     return parsed
