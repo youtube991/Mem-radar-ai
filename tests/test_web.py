@@ -204,3 +204,11 @@ def test_due_performance_checkpoint_refreshes_token_outside_watchlist(monkeypatc
     assert report["observations"][0]["checkpoint"] == "24h"
     assert report["observations"][0]["price_source"] == "dexscreener"
     assert report["observations"][0]["change_pct"] == pytest.approx(100.0)
+
+
+def test_production_refuses_public_access_without_dashboard_password(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("DASHBOARD_PASSWORD", raising=False)
+    client = TestClient(web.app)
+    assert client.get("/").status_code == 503
+    assert client.get("/api/health").status_code == 200
