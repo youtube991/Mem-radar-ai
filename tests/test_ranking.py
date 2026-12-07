@@ -15,6 +15,7 @@ def candidate(**overrides):
         "age_minutes": 60,
         "security_risk_score": 10,
         "security_verdict": "no_major_flag_detected",
+        "critical_security_passed": True,
         "quote_age_seconds": 20,
     }
     return {**value, **overrides}
@@ -57,6 +58,20 @@ def test_ranker_returns_fewer_than_limit_when_not_enough_candidates():
 def test_invalid_values_are_rejected():
     with pytest.raises(ValueError):
         score_candidate(candidate(price_usd=0))
+
+
+def test_candidate_without_critical_sellability_or_lp_checks_is_excluded():
+    result = score_candidate(candidate(critical_security_passed=False))
+    assert result["eligible"] is False
+    assert "critical_sellability_or_liquidity_check_not_passed" in result["exclusions"]
+
+
+def test_missing_critical_security_field_is_insufficient_data():
+    value = candidate()
+    value.pop("critical_security_passed")
+    result = score_candidate(value)
+    assert result["status"] == "insufficient_data"
+    assert result["eligible"] is False
 
 
 def test_insufficient_security_evidence_is_excluded():

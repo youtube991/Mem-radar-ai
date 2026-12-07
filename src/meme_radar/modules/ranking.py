@@ -9,6 +9,7 @@ from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
 REQUIRED = (
     "chain", "address", "price_usd", "liquidity_usd", "volume_24h_usd",
     "buys_1h", "sells_1h", "age_minutes", "security_risk_score", "quote_age_seconds",
+    "critical_security_passed",
 )
 
 
@@ -53,6 +54,8 @@ def score_candidate(candidate: dict[str, Any]) -> dict[str, Any]:
         exclusions.append("market_quote_older_than_5_minutes")
     if risk >= 70:
         exclusions.append("security_risk_score_at_least_70")
+    if candidate["critical_security_passed"] is not True:
+        exclusions.append("critical_sellability_or_liquidity_check_not_passed")
     if candidate.get("security_verdict") in {"critical_risk", "high_risk", "insufficient_data"}:
         exclusions.append("security_verdict_blocks_candidate")
 

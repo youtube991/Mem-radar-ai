@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 from typing import Any
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
@@ -24,8 +25,10 @@ def _number(value: Any, key: str) -> float | None:
         parsed = float(value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{key} must be numeric") from exc
-    if parsed < 0:
-        raise ValueError(f"{key} cannot be negative")
+    if not isfinite(parsed):
+        raise ValueError(f"{key} must be finite")
+    if parsed < 0 or parsed > 100:
+        raise ValueError(f"{key} must be between 0 and 100")
     return parsed
 
 
@@ -35,6 +38,13 @@ def analyze_security(
 ) -> ModuleResult:
     """Evaluate supplied evidence only; this module performs no chain/API calls."""
     thresholds = thresholds or SecurityThresholds()
+    for name, value in (
+        ("elevated_holder_pct", thresholds.elevated_holder_pct),
+        ("elevated_deployer_pct", thresholds.elevated_deployer_pct),
+        ("high_tax_pct", thresholds.high_tax_pct),
+    ):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or not 0 <= value <= 100:
+            raise ValueError(f"{name} must be a finite number between 0 and 100")
     findings: list[dict[str, Any]] = []
     warnings: list[str] = []
     risk_score = 0
@@ -57,27 +67,27 @@ def analyze_security(
         })
 
     honeypot = evidence.get("honeypot")
-    if honeypot not in (None, True, False):
+    if honeypot is not None and type(honeypot) is not bool:
         raise ValueError("honeypot must be true, false, or null")
     add("honeypot", honeypot, 100, honeypot is True, "Sell simulation indicates honeypot" if honeypot else "No honeypot flag in supplied simulation")
 
     sell_enabled = evidence.get("sell_enabled")
-    if sell_enabled not in (None, True, False):
+    if sell_enabled is not None and type(sell_enabled) is not bool:
         raise ValueError("sell_enabled must be true, false, or null")
     add("sell_enabled", sell_enabled, 100, sell_enabled is False, "Selling is reported disabled" if sell_enabled is False else "Selling is reported enabled")
 
     mint_authority = evidence.get("mint_authority_present")
-    if mint_authority not in (None, True, False):
+    if mint_authority is not None and type(mint_authority) is not bool:
         raise ValueError("mint_authority_present must be true, false, or null")
     add("mint_authority_present", mint_authority, 15, mint_authority is True, "Mint authority remains active" if mint_authority else "No active mint authority reported")
 
     freeze_authority = evidence.get("freeze_authority_present")
-    if freeze_authority not in (None, True, False):
+    if freeze_authority is not None and type(freeze_authority) is not bool:
         raise ValueError("freeze_authority_present must be true, false, or null")
     add("freeze_authority_present", freeze_authority, 15, freeze_authority is True, "Freeze authority remains active" if freeze_authority else "No active freeze authority reported")
 
     lp_locked = evidence.get("lp_locked")
-    if lp_locked not in (None, True, False):
+    if lp_locked is not None and type(lp_locked) is not bool:
         raise ValueError("lp_locked must be true, false, or null")
     add("lp_locked", lp_locked, 15, lp_locked is False, "Liquidity is reported unlocked" if lp_locked is False else "Liquidity is reported locked")
 
@@ -100,7 +110,18 @@ def analyze_security(
         f"Sell tax: {sell_tax:.2f}%" if sell_tax is not None else "")
 
     coverage = observed / total
-    if coverage < 0.5:
+    critical_checks = {
+        "honeypot": honeypot is False,
+        "sell_enabled": sell_enabled is True,
+        "lp_locked": lp_locked is True,
+    }
+    missing_critical_checks = tuple(key for key, passed in critical_checks.items() if not passed and evidence.get(key) is None)
+    critical_security_passed = all(critical_checks.values())
+
+    if missing_critical_checks:
+        verdict = "insufficient_data"
+        warnings.append("Critical sellability and liquidity-control checks are incomplete; candidate must not be ranked.")
+    elif coverage < 0.5:
         verdict = "insufficient_data"
         warnings.append("Security evidence coverage is below 50%; do not interpret this as low risk.")
     elif risk_score >= 50:
@@ -109,6 +130,8 @@ def analyze_security(
         verdict = "elevated_risk"
     else:
         verdict = "no_major_flag_detected"
+    if lp_locked is False and verdict not in {"critical_risk", "insufficient_data"}:
+        verdict = "elevated_risk"
 
     if honeypot is True or sell_enabled is False:
         verdict = "critical_risk"
@@ -124,6 +147,9 @@ def analyze_security(
             "evidence_coverage": round(coverage, 3),
             "observed_checks": observed,
             "total_checks": total,
+            "critical_security_passed": critical_security_passed,
+            "missing_critical_checks": missing_critical_checks,
+            "lp_locked_confirmed": lp_locked is True,
             "findings": tuple(findings),
             "disclaimer": "Automated checks can miss malicious behavior; absence of a flag is not proof of safety.",
         },),
