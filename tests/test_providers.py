@@ -37,10 +37,10 @@ def test_fourmeme_adapter_is_read_only_and_normalizes_token():
     assert result.items[0]["address"] == "0xabc"
 
 
-def test_fourmeme_without_post_transport_fails_closed():
+def test_fourmeme_invalid_pagination_is_rejected_without_network():
     try:
-        fetch_token_page()
-    except RuntimeError as exc:
-        assert "transport is not configured" in str(exc)
+        fetch_token_page(page_index=0, transport=lambda *_: None)
+    except ValueError as exc:
+        assert "invalid page index" in str(exc)
     else:
-        raise AssertionError("missing transport should fail closed")
+        raise AssertionError("invalid page index should fail")
