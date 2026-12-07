@@ -189,7 +189,7 @@ def analyze_security(
             "sell_simulation_success": sell_simulation_success,
             "missing_critical_checks": missing_critical_checks,
             "failed_critical_checks": failed_critical_checks,
-            "lp_locked_confirmed": lp_locked is True,
+            "lp_lock_evidence_passed": lp_locked is True,
             "findings": tuple(findings),
             "disclaimer": "Automated checks can miss malicious behavior; absence of a flag is not proof of safety.",
         },),
