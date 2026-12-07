@@ -185,3 +185,32 @@ def test_lists_due_recommendations_for_background_price_refresh(tmp_path):
         observed_at=now,
     )
     assert store.list_due_recommendations(now=now) == []
+
+
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), float("-inf"), True])
+def test_recommendation_rejects_non_finite_or_boolean_price(invalid):
+    with pytest.raises(ValueError, match="finite number"):
+        make_snapshot(recommended_price_usd=invalid).validate()
+
+
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), -1.0, True])
+def test_observation_rejects_invalid_market_metrics(invalid):
+    observation = PriceObservation(
+        recommendation_id="rec",
+        price_usd=1.0,
+        price_source="fixture",
+        liquidity_usd=invalid,
+    )
+    with pytest.raises(ValueError, match="liquidity_usd"):
+        observation.validate()
+
+
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), float("-inf"), True])
+def test_observation_rejects_non_finite_or_boolean_price(invalid):
+    observation = PriceObservation(
+        recommendation_id="rec",
+        price_usd=invalid,
+        price_source="fixture",
+    )
+    with pytest.raises(ValueError, match="finite positive"):
+        observation.validate()
