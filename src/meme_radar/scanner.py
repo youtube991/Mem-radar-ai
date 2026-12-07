@@ -1,9 +1,9 @@
 """Read-only scan orchestration. It never creates transactions or trade orders."""
 
+import os
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
-import os
 from typing import Any
 
 from meme_radar.contracts import ModuleResult
@@ -11,8 +11,8 @@ from meme_radar.modules.ranking import rank_candidates
 from meme_radar.modules.security import analyze_security
 from meme_radar.providers.ai import create_ai_analyzer
 from meme_radar.providers.fourmeme import fetch_token_page
-from meme_radar.providers.goplus import fetch_evm_token_security, fetch_solana_token_security
 from meme_radar.providers.geckoterminal import fetch_new_pools
+from meme_radar.providers.goplus import fetch_evm_token_security, fetch_solana_token_security
 from meme_radar.providers.honeypot import fetch_honeypot_check
 from meme_radar.providers.jupiter import fetch_recent_tokens
 from meme_radar.providers.pumpfun_rpc import fetch_recent_creations
