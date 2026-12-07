@@ -1,8 +1,8 @@
 import base64
 
 from meme_radar.providers.solana_token_risk import (
-    TOKEN_PROGRAM_ID,
     TOKEN_2022_PROGRAM_ID,
+    TOKEN_PROGRAM_ID,
     inspect_solana_token,
 )
 
