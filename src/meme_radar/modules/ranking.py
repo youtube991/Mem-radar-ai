@@ -54,6 +54,9 @@ def score_candidate(candidate: dict[str, Any]) -> dict[str, Any]:
         exclusions.append("market_quote_older_than_5_minutes")
     if risk >= 70:
         exclusions.append("security_risk_score_at_least_70")
+    sell_tax = candidate.get("sell_tax_pct")
+    if sell_tax is not None and _finite_number(sell_tax, "sell_tax_pct") > 10:
+        exclusions.append("sell_tax_above_10_percent")
     if candidate["critical_security_passed"] is not True:
         exclusions.append("critical_sellability_or_liquidity_check_not_passed")
     if candidate.get("security_verdict") in {"critical_risk", "high_risk", "insufficient_data"}:

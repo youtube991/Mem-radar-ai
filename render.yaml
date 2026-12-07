@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: meme-radar-ai
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -e ".[postgres]"
+    startCommand: uvicorn meme_radar.web:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DASHBOARD_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: GOPLUS_ACCESS_TOKEN
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        sync: false
+      - key: AI_BASE_URL
+        sync: false
+      - key: SOLANA_RPC_URL
+        sync: false
+      - key: SOLANA_WS_URL
+        sync: false
+      - key: PUMPFUN_STREAM_ENABLED
+        value: "false"
+      - key: PERFORMANCE_DB_PATH
+        value: data/performance.sqlite3

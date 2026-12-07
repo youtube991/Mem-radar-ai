@@ -163,3 +163,54 @@ def test_summary_calculates_average_median_win_rate_and_worst_drawdown(tmp_path)
     assert summary["average_change_pct"] == pytest.approx(60.0)
     assert summary["median_change_pct"] == pytest.approx(60.0)
     assert summary["worst_drawdown_pct"] == pytest.approx(-20.0)
+
+
+def test_lists_due_recommendations_for_background_price_refresh(tmp_path):
+    store = PerformanceStore(tmp_path / "performance.sqlite")
+    snapshot = make_snapshot()
+    rec_id = store.record_recommendation(snapshot)
+    now = snapshot.recommended_at + timedelta(hours=25)
+
+    due = store.list_due_recommendations(now=now)
+    assert len(due) == 1
+    assert due[0]["recommendation_id"] == rec_id
+    assert due[0]["checkpoint"] == "24h"
+    assert due[0]["elapsed_seconds"] == pytest.approx(25 * 3600)
+
+    store.record_due_observation(
+        chain="solana",
+        token_address="TokenAddress123",
+        price_usd=0.00004,
+        price_source="dexscreener",
+        observed_at=now,
+    )
+    assert store.list_due_recommendations(now=now) == []
+
+
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), float("-inf"), True])
+def test_recommendation_rejects_non_finite_or_boolean_price(invalid):
+    with pytest.raises(ValueError, match="finite number"):
+        make_snapshot(recommended_price_usd=invalid).validate()
+
+
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), -1.0, True])
+def test_observation_rejects_invalid_market_metrics(invalid):
+    observation = PriceObservation(
+        recommendation_id="rec",
+        price_usd=1.0,
+        price_source="fixture",
+        liquidity_usd=invalid,
+    )
+    with pytest.raises(ValueError, match="liquidity_usd"):
+        observation.validate()
+
+
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), float("-inf"), True])
+def test_observation_rejects_non_finite_or_boolean_price(invalid):
+    observation = PriceObservation(
+        recommendation_id="rec",
+        price_usd=invalid,
+        price_source="fixture",
+    )
+    with pytest.raises(ValueError, match="finite positive"):
+        observation.validate()

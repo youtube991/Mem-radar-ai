@@ -21,6 +21,10 @@ Meme Radar AI is a mobile-first, read-only meme-token discovery and research das
 - GeckoTerminal public new-pool API: Solana, BNB Chain, Base and Ethereum adapters.
 - Jupiter Token API recent-token endpoint for Solana.
 - Four.meme public token-list endpoint (schema and live access still require production verification).
+- Solana Token-2022 mint extension decoder: transfer fees, frozen defaults, non-transferability, permanent delegate, transfer hook, pausable configuration and unsupported/new extension flags.
+- RugCheck public summary: risk score and reported LP lock percentage; not treated as independent proof of a locked pool.
+- Optional GoPlus Security adapter for Solana and EVM. It is activated only when `GOPLUS_ACCESS_TOKEN` is configured; the free plan is documented by GoPlus, but no credential is configured in this repository.
+- Jupiter token-to-SOL quote and unsigned sell simulation using a public top-holder address plus Solana RPC `simulateTransaction`; no user wallet, private key, signature, or broadcast. A pass is scoped to the tested address and amount.
 - Pump.fun: two read-only paths are implemented. The bounded JSON-RPC polling adapter is a fallback; the optional continuous `logsSubscribe` WebSocket collector follows the Pump program and decodes both `Program data` logs and Anchor self-CPI `CreateEvent` instructions. It deduplicates transaction signatures, reconnects after transient disconnects, and stores launch events in local SQLite. Enable it with `PUMPFUN_STREAM_ENABLED=true`; optionally set `SOLANA_RPC_URL` and `SOLANA_WS_URL`. The free public RPC is shared/rate-limited and has no production SLA. The collector runs inside the web process, so it is only active while that process is alive. The SQLite file is local/ephemeral on free hosting and does not synchronize across separate services. Use durable shared storage and a dedicated stream provider for production-grade continuous coverage.
 
 Public endpoints have rate limits and schemas can change. Provider calls are isolated; a failed source does not stop other sources. Missing security evidence is not interpreted as safety and blocks ranking.
@@ -47,3 +51,20 @@ Each module has deterministic offline tests. CI runs Ruff and pytest. A passing 
 - Configure the optional server-side AI model provider and secret if AI explanations are desired.
 - Connect durable production storage for recommendation snapshots and scheduled price checkpoints. SQLite on a free Render web service is ephemeral: download the CSV backup regularly; it is not a substitute for durable storage.
 - Add authentication, operational monitoring and deployment.
+
+- Scan provider health includes request latency and last-success timestamps. Duplicate market quotes are merged by the newest valid timestamp; missing or future quote timestamps are treated as stale rather than fresh.
+
+- Optional OpenAI-compatible AI explanations use `AI_API_KEY`, `AI_MODEL`, and optional `AI_BASE_URL`. AI only explains the deterministic ranking; it cannot alter scores or issue trade instructions. No API key is committed.
+
+- Durable performance history supports optional PostgreSQL via `DATABASE_URL` and the `postgres` extra. SQLite remains the local fallback. A zero-cost Neon Free database is one possible host; its current quotas and scale-to-zero behavior still apply.
+
+- Optional hourly checkpoint scheduler: after deployment, set GitHub Actions secrets `MEME_RADAR_URL` and `MEME_RADAR_PASSWORD`. The workflow skips safely while these are absent and calls only the read-only `/api/scan` endpoint when configured.
+
+- `render.yaml` defines a separate Free-tier Frankfurt web service with auto-deploy disabled. It is a blueprint only; no Render service is created or deployed. Production mode refuses public access until `DASHBOARD_PASSWORD` is set.
+
+- Performance checkpoints continue to query old recommendations by token address through DexScreener when they are no longer in the discovery watchlist; stale watchlist prices are not recorded. Actual elapsed time and a separate performance CSV are available.
+
+- Deterministic ranking excludes tokens whose reported sell tax exceeds 10%, even if a single provider simulation reports a route as sellable. Non-finite prices and performance metrics are rejected rather than stored.
+- Token-2022 extension discriminants are aligned with the current Solana Developer Docs enum; account-only extensions encountered in mint TLV data are explicitly flagged instead of treated as reviewed.
+
+- Production routes fail closed unless both `DASHBOARD_PASSWORD` and durable `DATABASE_URL` are configured; SQLite remains for local development only.

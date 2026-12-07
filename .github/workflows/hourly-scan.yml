@@ -1,0 +1,57 @@
+name: Meme Radar hourly read-only scan
+
+on:
+  schedule:
+    - cron: "13 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check scheduler configuration
+        id: config
+        shell: bash
+        env:
+          MEME_RADAR_URL: ${{ secrets.MEME_RADAR_URL }}
+          MEME_RADAR_PASSWORD: ${{ secrets.MEME_RADAR_PASSWORD }}
+        run: |
+          if [[ -n "${MEME_RADAR_URL:-}" && -n "${MEME_RADAR_PASSWORD:-}" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Scheduler secrets are not configured; skipping scan."
+          fi
+
+      - name: Trigger read-only scan
+        if: steps.config.outputs.enabled == 'true'
+        shell: bash
+        env:
+          MEME_RADAR_URL: ${{ secrets.MEME_RADAR_URL }}
+          MEME_RADAR_PASSWORD: ${{ secrets.MEME_RADAR_PASSWORD }}
+        run: |
+          set -euo pipefail
+          response_file="$(mktemp)"
+          curl --silent --show-error --fail \
+            --retry 2 --retry-all-errors --retry-delay 5 \
+            --connect-timeout 15 --max-time 180 \
+            --user "admin:${MEME_RADAR_PASSWORD}" \
+            --output "$response_file" \
+            "${MEME_RADAR_URL%/}/api/scan"
+          python - "$response_file" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              result = json.load(handle)
+          print(
+              "Meme Radar scan completed:",
+              f"watchlist={len(result.get('watchlist', []))}",
+              f"top_candidates={len(result.get('top_candidates', []))}",
+              f"trading_enabled={result.get('trading_enabled', False)}",
+          )
+          PY

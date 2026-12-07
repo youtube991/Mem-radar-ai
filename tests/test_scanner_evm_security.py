@@ -40,6 +40,7 @@ def test_evm_scan_enriches_sellability_but_does_not_invent_lp_lock(monkeypatch):
         "transactions_1h": {"buys": 80, "sells": 20},
         "pool_created_at": datetime.now(UTC).isoformat(),
         "observed_at": datetime.now(UTC).isoformat(),
+        "security_evidence": {"evm_contract_flags": {"hidden_owner": True}},
     }
     data = scanner.scan_once({
         "fixture": lambda: ModuleResult(
@@ -49,6 +50,7 @@ def test_evm_scan_enriches_sellability_but_does_not_invent_lp_lock(monkeypatch):
     candidate = data["watchlist"][0]
     assert candidate["security_evidence"]["sell_enabled"] is True
     assert candidate["security_evidence"]["lp_locked"] is None
+    assert candidate["security_risk_score"] >= 25
     assert candidate["critical_security_passed"] is False
     assert data["qualified_count"] == 0
     assert data["providers"]["evm_honeypot"]["count"] == 1

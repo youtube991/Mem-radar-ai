@@ -3,6 +3,7 @@ import base64
 from meme_radar.providers.solana_token_risk import (
     TOKEN_2022_PROGRAM_ID,
     TOKEN_PROGRAM_ID,
+    _account_bytes,
     inspect_solana_token,
 )
 
@@ -57,6 +58,7 @@ def test_reads_mint_authorities_and_aggregates_holders():
     assert item["top_holder_pct"] == 30.0
     assert item["top_20_holders_pct"] == 35.0
     assert item["security_evidence"]["honeypot"] is None
+    assert item["token_2022_extension_report"] is None
     assert calls == ["getAccountInfo", "getTokenLargestAccounts", "getMultipleAccounts"]
 
 
@@ -93,7 +95,7 @@ def test_rejects_non_spl_mint_owner():
 
 
 def test_supports_token_2022_and_marks_undecoded_extensions_unknown():
-    extension_mint = _mint_data() + b"\x00" * (165 - 82) + b"\x01" + b"\x01\x00\x02\x00\x00\x00"
+    extension_mint = _mint_data() + b"\x00" * (165 - 82) + b"\x01" + b"\x01\x00\x6c\x00" + b"\x00" * 108
     def transport(url, body, timeout):
         method = body["method"]
         if method == "getAccountInfo":
@@ -107,7 +109,8 @@ def test_supports_token_2022_and_marks_undecoded_extensions_unknown():
     assert item["token_program"] == TOKEN_2022_PROGRAM_ID
     assert item["token_2022_extensions_present"] is True
     assert item["token_2022_extensions_reviewed"] is False
-    assert any("extensions were detected but not decoded" in warning for warning in result.warnings)
+    assert item["token_2022_extension_report"]["unknown_extension_types"] == []
+    assert any("Sensitive Token-2022 extensions require simulation" in warning for warning in result.warnings)
 
 
 def test_supports_token_2022_mint_without_extension_tlv():
@@ -124,3 +127,9 @@ def test_supports_token_2022_mint_without_extension_tlv():
     assert item["token_program"] == TOKEN_2022_PROGRAM_ID
     assert item["token_2022_extensions_present"] is False
     assert item["security_evidence"]["mint_authority_present"] is True
+
+
+def test_malformed_rpc_account_data_returns_unknown_without_crashing():
+    assert _account_bytes({"data": ["base64"]}) is None
+    assert _account_bytes({"data": ["base64", None]}) is None
+    assert _account_bytes({"data": ["base64", "%%%"]}) is None

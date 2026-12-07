@@ -10,6 +10,7 @@ import sqlite3
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,16 @@ class RecommendationSnapshot:
     def validate(self) -> None:
         if not self.chain.strip() or not self.token_address.strip() or not self.symbol.strip():
             raise ValueError("chain, token_address and symbol are required")
+        numeric_fields = {
+            "recommended_price_usd": self.recommended_price_usd,
+            "price_band_low_usd": self.price_band_low_usd,
+            "price_band_high_usd": self.price_band_high_usd,
+        }
+        if self.score is not None:
+            numeric_fields["score"] = self.score
+        for name, value in numeric_fields.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
+                raise ValueError(f"{name} must be a finite number")
         if self.recommended_price_usd <= 0:
             raise ValueError("recommended price must be positive")
         if self.price_band_low_usd <= 0 or self.price_band_high_usd <= 0:
@@ -65,8 +76,25 @@ class PriceObservation:
     def validate(self) -> None:
         if not self.recommendation_id.strip():
             raise ValueError("recommendation_id is required")
-        if self.price_usd <= 0:
-            raise ValueError("observed price must be positive")
+        if (
+            isinstance(self.price_usd, bool)
+            or not isinstance(self.price_usd, (int, float))
+            or not isfinite(self.price_usd)
+            or self.price_usd <= 0
+        ):
+            raise ValueError("observed price must be a finite positive number")
+        for name, value in (
+            ("liquidity_usd", self.liquidity_usd),
+            ("volume_24h_usd", self.volume_24h_usd),
+            ("market_cap_usd", self.market_cap_usd),
+        ):
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not isfinite(value)
+                or value < 0
+            ):
+                raise ValueError(f"{name} must be a finite non-negative number")
         if not self.price_source.strip() or not self.checkpoint.strip():
             raise ValueError("price_source and checkpoint are required")
         _utc_iso(self.observed_at)
@@ -168,11 +196,14 @@ class PerformanceStore:
 
         base = float(recommendation["recommended_price_usd"])
         history = []
+        recommended_at = datetime.fromisoformat(recommendation["recommended_at"]).astimezone(UTC)
         for row in observations:
             price = float(row["price_usd"])
+            observed_at = datetime.fromisoformat(row["observed_at"]).astimezone(UTC)
             history.append({
                 "observation_id": row["observation_id"],
                 "observed_at": row["observed_at"],
+                "elapsed_seconds": max(0.0, (observed_at - recommended_at).total_seconds()),
                 "checkpoint": row["checkpoint"],
                 "price_usd": price,
                 "price_source": row["price_source"],
@@ -198,6 +229,71 @@ class PerformanceStore:
                 FROM recommendations ORDER BY recommended_at DESC LIMIT ?
             """, (limit,)).fetchall()
         return [dict(row) for row in rows]
+
+
+    def list_due_recommendations(
+        self,
+        *,
+        now: datetime | None = None,
+        limit: int = 20,
+    ) -> list[dict[str, Any]]:
+        """List latest token recommendations whose next checkpoint is due."""
+        if not 1 <= limit <= 1000:
+            raise ValueError("limit must be between 1 and 1000")
+        now = now or datetime.now(UTC)
+        now_iso = _utc_iso(now)
+        checkpoints = ((1, "1h"), (24, "24h"), (168, "7d"), (720, "30d"))
+        due: list[dict[str, Any]] = []
+        with self._connect() as conn:
+            rows = conn.execute("""
+                SELECT r.* FROM recommendations r
+                WHERE r.recommendation_id = (
+                    SELECT r2.recommendation_id FROM recommendations r2
+                    WHERE lower(r2.chain) = lower(r.chain)
+                      AND lower(r2.token_address) = lower(r.token_address)
+                    ORDER BY r2.recommended_at DESC LIMIT 1
+                )
+                ORDER BY r.recommended_at ASC
+                LIMIT 10000
+            """).fetchall()
+            for row in rows:
+                recommended_at = datetime.fromisoformat(row["recommended_at"])
+                elapsed_seconds = (
+                    datetime.fromisoformat(now_iso).astimezone(UTC)
+                    - recommended_at.astimezone(UTC)
+                ).total_seconds()
+                if elapsed_seconds < 0:
+                    continue
+                elapsed_hours = elapsed_seconds / 3600
+                checkpoint = None
+                for index, (hours, name) in enumerate(checkpoints):
+                    upper = checkpoints[index + 1][0] if index + 1 < len(checkpoints) else float("inf")
+                    if hours <= elapsed_hours < upper:
+                        checkpoint = name
+                        break
+                if checkpoint is None:
+                    continue
+                existing = {
+                    item["checkpoint"] for item in conn.execute(
+                        "SELECT checkpoint FROM observations WHERE recommendation_id = ?",
+                        (row["recommendation_id"],),
+                    ).fetchall()
+                }
+                if checkpoint in existing:
+                    continue
+                due.append({
+                    "recommendation_id": row["recommendation_id"],
+                    "chain": row["chain"],
+                    "token_address": row["token_address"],
+                    "symbol": row["symbol"],
+                    "recommended_at": row["recommended_at"],
+                    "recommended_price_usd": row["recommended_price_usd"],
+                    "checkpoint": checkpoint,
+                    "elapsed_seconds": elapsed_seconds,
+                })
+                if len(due) >= limit:
+                    break
+        return due
 
 
     def record_due_observation(
@@ -289,8 +385,12 @@ class PerformanceStore:
                 item["change_pct"] = (
                     float(item["latest_price_usd"]) / float(item["recommended_price_usd"]) - 1
                 ) * 100
+                recommended_at = datetime.fromisoformat(item["recommended_at"]).astimezone(UTC)
+                observed_at = datetime.fromisoformat(item["observed_at"]).astimezone(UTC)
+                item["elapsed_seconds"] = max(0.0, (observed_at - recommended_at).total_seconds())
             else:
                 item["change_pct"] = None
+                item["elapsed_seconds"] = None
             result.append(item)
         return result
 

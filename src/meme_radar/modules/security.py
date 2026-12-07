@@ -49,7 +49,11 @@ def analyze_security(
     warnings: list[str] = []
     risk_score = 0
     observed = 0
-    total = 8
+    is_token_2022 = evidence.get("token_program") == "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    is_solana = str(evidence.get("chain") or "").lower() == "solana"
+    evm_flags_value = evidence.get("evm_contract_flags")
+    evm_flags = evm_flags_value if isinstance(evm_flags_value, dict) else {}
+    total = 8 + int(is_token_2022) + int(is_solana) + len(evm_flags)
 
     def add(key: str, value: Any, points: int, bad: bool, detail: str) -> None:
         nonlocal risk_score, observed
@@ -69,7 +73,21 @@ def analyze_security(
     honeypot = evidence.get("honeypot")
     if honeypot is not None and type(honeypot) is not bool:
         raise ValueError("honeypot must be true, false, or null")
-    add("honeypot", honeypot, 100, honeypot is True, "Sell simulation indicates honeypot" if honeypot else "No honeypot flag in supplied simulation")
+    sell_simulation_success = evidence.get("sell_simulation_success")
+    if sell_simulation_success is not None and type(sell_simulation_success) is not bool:
+        raise ValueError("sell_simulation_success must be true, false, or null")
+    honeypot_check = honeypot
+    if honeypot is None and sell_simulation_success is True:
+        honeypot_check = False
+    add(
+        "honeypot",
+        honeypot_check,
+        100,
+        honeypot_check is True,
+        "Sell simulation indicates honeypot"
+        if honeypot_check is True
+        else "No honeypot flag or successful sell simulation for the tested route",
+    )
 
     sell_enabled = evidence.get("sell_enabled")
     if sell_enabled is not None and type(sell_enabled) is not bool:
@@ -109,13 +127,74 @@ def analyze_security(
     add("sell_tax_pct", sell_tax, 15, sell_tax is not None and sell_tax > thresholds.high_tax_pct,
         f"Sell tax: {sell_tax:.2f}%" if sell_tax is not None else "")
 
+    evm_flag_risks = {
+        "hidden_owner": (25, "Hidden contract owner reported"),
+        "owner_change_balance": (30, "Owner can reportedly alter holder balances"),
+        "selfdestruct": (25, "Contract exposes self-destruct behavior"),
+        "external_call": (15, "Contract can make external calls"),
+        "is_blacklisted": (20, "Token supports holder blacklisting"),
+        "transfer_pausable": (20, "Token transfers can reportedly be paused"),
+        "cannot_buy": (100, "Buying is reported disabled"),
+        "trading_cooldown": (10, "Trading cooldown is reported"),
+        "anti_whale_modifiable": (10, "Anti-whale limits can reportedly be modified"),
+        "slippage_modifiable": (10, "Slippage controls can reportedly be modified"),
+        "is_proxy": (10, "Contract uses proxy behavior; implementation/admin risk requires review"),
+        "is_open_source": (20, "Contract source is reported not open source"),
+    }
+    for flag, (points, detail) in evm_flag_risks.items():
+        if flag not in evm_flags:
+            continue
+        value = evm_flags[flag]
+        if value is not None and type(value) is not bool:
+            raise ValueError(f"evm_contract_flags.{flag} must be true, false, or null")
+        add(f"evm_{flag}", value, points, value is True if flag != "is_open_source" else value is False, detail)
+
+    solana_mint_inspection_completed = evidence.get("solana_mint_inspection_completed")
+    if is_solana:
+        if solana_mint_inspection_completed is not None and type(solana_mint_inspection_completed) is not bool:
+            raise ValueError("solana_mint_inspection_completed must be true, false, or null")
+        add(
+            "solana_mint_inspection_completed",
+            solana_mint_inspection_completed,
+            100,
+            solana_mint_inspection_completed is False,
+            "Solana mint owner and extension inspection completed"
+            if solana_mint_inspection_completed is True
+            else "Solana mint inspection is incomplete",
+        )
+
+    token_2022_extensions_reviewed = evidence.get("token_2022_extensions_reviewed")
+    if is_token_2022:
+        if token_2022_extensions_reviewed is not None and type(token_2022_extensions_reviewed) is not bool:
+            raise ValueError("token_2022_extensions_reviewed must be true, false, or null")
+        add(
+            "token_2022_extensions_reviewed",
+            token_2022_extensions_reviewed,
+            100,
+            token_2022_extensions_reviewed is False,
+            "Token-2022 extensions are not fully reviewed"
+            if token_2022_extensions_reviewed is False
+            else "Token-2022 extension review completed",
+        )
+
     coverage = observed / total
     critical_checks = {
-        "honeypot": honeypot is False,
+        "honeypot": honeypot is False or sell_simulation_success is True,
         "sell_enabled": sell_enabled is True,
         "lp_locked": lp_locked is True,
     }
-    missing_critical_checks = tuple(key for key, passed in critical_checks.items() if not passed and evidence.get(key) is None)
+    if is_solana:
+        critical_checks["solana_mint_inspection_completed"] = solana_mint_inspection_completed is True
+    if is_token_2022:
+        critical_checks["token_2022_extensions_reviewed"] = token_2022_extensions_reviewed is True
+    missing_critical_checks = tuple(
+        key for key in critical_checks
+        if not critical_checks[key] and evidence.get(key) is None
+    )
+    failed_critical_checks = tuple(
+        key for key in critical_checks
+        if not critical_checks[key] and evidence.get(key) is not None
+    )
     critical_security_passed = all(critical_checks.values())
 
     if missing_critical_checks:
@@ -148,8 +227,10 @@ def analyze_security(
             "observed_checks": observed,
             "total_checks": total,
             "critical_security_passed": critical_security_passed,
+            "sell_simulation_success": sell_simulation_success,
             "missing_critical_checks": missing_critical_checks,
-            "lp_locked_confirmed": lp_locked is True,
+            "failed_critical_checks": failed_critical_checks,
+            "lp_lock_evidence_passed": lp_locked is True,
             "findings": tuple(findings),
             "disclaimer": "Automated checks can miss malicious behavior; absence of a flag is not proof of safety.",
         },),

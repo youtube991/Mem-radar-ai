@@ -79,3 +79,24 @@ def test_insufficient_security_evidence_is_excluded():
     assert result["eligible"] is False
     assert result["status"] == "excluded"
     assert "security_verdict_blocks_candidate" in result["exclusions"]
+
+
+def test_candidate_with_extreme_sell_tax_is_excluded_even_if_simulation_passes():
+    candidate = {
+        "chain": "base",
+        "address": "0x" + "a" * 40,
+        "price_usd": 0.01,
+        "liquidity_usd": 100000,
+        "volume_24h_usd": 200000,
+        "buys_1h": 90,
+        "sells_1h": 10,
+        "age_minutes": 10,
+        "security_risk_score": 15,
+        "quote_age_seconds": 10,
+        "critical_security_passed": True,
+        "security_verdict": "elevated_risk",
+        "sell_tax_pct": 99,
+    }
+    scored = score_candidate(candidate)
+    assert scored["eligible"] is False
+    assert "sell_tax_above_10_percent" in scored["exclusions"]
