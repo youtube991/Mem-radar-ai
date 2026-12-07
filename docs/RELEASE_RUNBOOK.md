@@ -6,7 +6,7 @@ This project is still a draft. Applying the Render Blueprint and configuring sec
 
 1. Open the repository in Render and apply `render.yaml`.
 2. Keep the service on the Free plan and auto-deploy disabled until the first validation is complete.
-3. Set a strong `DASHBOARD_PASSWORD` and configure `DATABASE_URL` before exposing the app. `APP_ENV=production` deliberately returns HTTP 503 for protected routes until both authentication and durable Postgres storage are configured.
+3. Set a `DASHBOARD_PASSWORD` of at least 16 characters and configure `DATABASE_URL` before exposing the app. `APP_ENV=production` deliberately returns HTTP 503 for protected routes until both authentication and durable Postgres storage are configured.
 4. The Blueprint defaults `PUMPFUN_STREAM_ENABLED=false`. Enable it only after a reliable Solana RPC/WebSocket endpoint is configured.
 
 Render Free web services sleep after 15 minutes without inbound traffic and their local filesystem is ephemeral. Do not rely on local SQLite for durable performance history on this host.
