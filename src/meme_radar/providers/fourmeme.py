@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
-from meme_radar.providers.http import get_json
+from meme_radar.providers.http import post_json
 
 BASE_URL = "https://four.meme/meme-api/v1/public/token/search"
 
@@ -13,7 +13,7 @@ BASE_URL = "https://four.meme/meme-api/v1/public/token/search"
 def fetch_token_page(
     page_index: int = 1,
     page_size: int = 30,
-    transport: Callable[..., object] | None = None,
+    transport: Callable[..., object] = post_json,
 ) -> ModuleResult:
     if page_index < 1 or not 1 <= page_size <= 100:
         raise ValueError("invalid page index or size")
