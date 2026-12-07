@@ -238,7 +238,27 @@ def _normalized_item(
     mint_authority_present = _flag(mintable.get("status")) if isinstance(mintable, dict) else None
     freeze_authority_present = _flag(freezable.get("status")) if isinstance(freezable, dict) else None
     creator_pct = _fraction(token.get("creator_percent"), "creator_percent")
+    evm_flag_names = (
+        "hidden_owner",
+        "owner_change_balance",
+        "selfdestruct",
+        "external_call",
+        "is_blacklisted",
+        "transfer_pausable",
+        "cannot_buy",
+        "trading_cooldown",
+        "anti_whale_modifiable",
+        "slippage_modifiable",
+        "is_proxy",
+        "is_open_source",
+    )
+    evm_contract_flags = {
+        name: _flag(token.get(name))
+        for name in evm_flag_names
+        if token.get(name) is not None
+    }
     evidence = {
+        "evm_contract_flags": evm_contract_flags,
         "honeypot": honeypot,
         "sell_enabled": sell_enabled,
         "mint_authority_present": mint_authority_present,
