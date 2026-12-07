@@ -21,7 +21,10 @@ def _post_json(url: str, headers: dict[str, str], payload: dict[str, Any], timeo
     )
     try:
         with urlopen(request, timeout=timeout) as response:
-            decoded = json.loads(response.read().decode("utf-8"))
+            raw = response.read(1_000_001)
+            if len(raw) > 1_000_000:
+                raise RuntimeError("AI provider response exceeded 1 MB")
+            decoded = json.loads(raw.decode("utf-8"))
     except HTTPError as exc:
         # Never expose response bodies, which may contain provider/account details.
         raise RuntimeError(f"AI provider returned HTTP {exc.code}") from None
