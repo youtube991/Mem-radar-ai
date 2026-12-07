@@ -74,7 +74,7 @@ def _expiry(value: Any) -> float | None:
         if value.isdigit():
             return float(value)
         try:
-            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            parsed = datetime.fromisoformat(value)
         except ValueError:
             return None
         if parsed.tzinfo is None:
