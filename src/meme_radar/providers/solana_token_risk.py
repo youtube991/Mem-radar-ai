@@ -114,7 +114,11 @@ def inspect_solana_token(
             amount = int.from_bytes(raw[64:72], "little")
             accounts_by_owner[owner] += amount
 
-    largest_owner_raw = max(accounts_by_owner.values(), default=0)
+    largest_holder_wallet, largest_owner_raw = max(
+        accounts_by_owner.items(),
+        key=lambda item: item[1],
+        default=(None, 0),
+    )
     top_holder_pct = largest_owner_raw / supply * 100 if supply else None
     top_20_pct = sum(accounts_by_owner.values()) / supply * 100 if supply else None
 
@@ -165,6 +169,8 @@ def inspect_solana_token(
             "top_20_holders_pct": round(top_20_pct, 4) if top_20_pct is not None else None,
             "deployer_pct": round(deployer_pct, 4) if deployer_pct is not None else None,
             "holder_sample_count": len(accounts_by_owner),
+            "largest_holder_wallet": largest_holder_wallet,
+            "largest_holder_token_amount_raw": largest_owner_raw if largest_holder_wallet else None,
             "holder_sample_scope": "largest 20 token accounts; owner wallets aggregated",
             "risk_scope": "mint authorities and sampled holders only; not a honeypot or LP-lock audit",
         },),
