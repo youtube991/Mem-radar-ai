@@ -30,7 +30,7 @@ Public endpoints have rate limits and schemas can change. Provider calls are iso
 python -m pip install -e ".[dev]"
 meme-radar
 ```
-The web app listens on port 8000. The dashboard calls `/api/scan`; results are cached for 60 seconds.
+The web app listens on port 8000. The dashboard calls `/api/scan`; results are cached for 60 seconds.\n\nSet `DASHBOARD_PASSWORD` in the server environment before exposing the app publicly. HTTP Basic authentication protects the dashboard and scan endpoint when this variable is configured. Do not paste this secret into chat or commit it to the repository.
 
 ## Validation
 Each module has deterministic offline tests. CI runs Ruff and pytest. A passing offline suite does not prove live provider availability or a successful production deployment.
