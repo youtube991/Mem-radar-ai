@@ -5,6 +5,8 @@ import csv
 import io
 import logging
 import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import UTC, datetime
 from contextlib import asynccontextmanager
 from pathlib import Path
 from secrets import compare_digest
@@ -18,6 +20,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from meme_radar.modules.performance import PerformanceStore, RecommendationSnapshot
 from meme_radar.modules.performance_postgres import PostgresPerformanceStore
+from meme_radar.providers.dexscreener import fetch_token_quote
 from meme_radar.scanner import scan_once
 
 logger = logging.getLogger(__name__)
@@ -85,7 +88,16 @@ def _record_scan_recommendations(result: dict) -> None:
         address = item.get("address")
         chain = item.get("chain")
         symbol = item.get("symbol") or item.get("name") or "UNKNOWN"
-        if not isinstance(price, (int, float)) or price <= 0 or not chain or not address:
+        quote_age = item.get("quote_age_seconds")
+        if (
+            not isinstance(price, (int, float))
+            or isinstance(price, bool)
+            or price <= 0
+            or not chain
+            or not address
+            or not isinstance(quote_age, (int, float))
+            or quote_age > 300
+        ):
             continue
         sources = (
             [item["market_data_source"]]
@@ -105,26 +117,88 @@ def _record_scan_recommendations(result: dict) -> None:
             )},
         ))
 
-    # Checkpoint observations are appended against the original recommendation.
+    # Record current fresh watchlist prices first.
+    observed_keys: set[tuple[str, str]] = set()
     for item in result.get("watchlist", []):
         price = item.get("price_usd")
         chain, address = item.get("chain"), item.get("address")
-        if not isinstance(price, (int, float)) or price <= 0 or not chain or not address:
+        quote_age = item.get("quote_age_seconds")
+        if (
+            not isinstance(price, (int, float))
+            or isinstance(price, bool)
+            or price <= 0
+            or not chain
+            or not address
+            or not isinstance(quote_age, (int, float))
+            or quote_age > 300
+        ):
             continue
         sources = (
             [item["market_data_source"]]
             if item.get("market_data_source")
             else item.get("sources") or [item.get("source") or "unknown"]
         )
+        observed_at = None
+        observed_value = item.get("market_data_observed_at")
+        if isinstance(observed_value, str):
+            try:
+                observed_at = datetime.fromisoformat(observed_value)
+            except ValueError:
+                observed_at = None
         store.record_due_observation(
             chain=str(chain),
             token_address=str(address),
             price_usd=float(price),
             price_source=", ".join(map(str, sources)),
+            observed_at=observed_at,
             liquidity_usd=item.get("liquidity_usd"),
             volume_24h_usd=item.get("volume_24h_usd"),
             market_cap_usd=item.get("market_cap_usd"),
         )
+        observed_keys.add((str(chain).lower(), str(address).lower()))
+
+    # If a recommendation disappears from the new-token watchlist, query its
+    # current token pools by address so its checkpoints can still be recorded.
+    due = store.list_due_recommendations(limit=50)
+    missing = [
+        item for item in due
+        if (str(item["chain"]).lower(), str(item["token_address"]).lower()) not in observed_keys
+    ]
+    if not missing:
+        return
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        futures = {
+            pool.submit(fetch_token_quote, item["chain"], item["token_address"]): item
+            for item in missing
+        }
+        for future in as_completed(futures):
+            recommendation = futures[future]
+            try:
+                quote_result = future.result()
+                if not quote_result.ok or not quote_result.items:
+                    continue
+                quote = quote_result.items[0]
+                price = quote.get("price_usd")
+                if not isinstance(price, (int, float)) or isinstance(price, bool) or price <= 0:
+                    continue
+                observed_value = quote.get("observed_at")
+                observed_at = (
+                    datetime.fromisoformat(observed_value)
+                    if isinstance(observed_value, str) else datetime.now(UTC)
+                )
+                store.record_due_observation(
+                    chain=str(recommendation["chain"]),
+                    token_address=str(recommendation["token_address"]),
+                    price_usd=float(price),
+                    price_source="dexscreener",
+                    observed_at=observed_at,
+                    liquidity_usd=quote.get("liquidity_usd"),
+                    volume_24h_usd=quote.get("volume_24h_usd"),
+                    market_cap_usd=quote.get("market_cap_usd"),
+                )
+            except Exception:  # noqa: BLE001 - checkpoint refresh must not fail the scan
+                logger.warning("Performance checkpoint refresh failed for a recommendation")
 
 
 @app.get("/", response_class=HTMLResponse)
