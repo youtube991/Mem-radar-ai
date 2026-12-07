@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from meme_radar.modules.performance import PerformanceStore, RecommendationSnapshot
+from meme_radar.modules.performance_postgres import PostgresPerformanceStore
 from meme_radar.scanner import scan_once
 
 logger = logging.getLogger(__name__)
@@ -69,7 +70,10 @@ PAGE = Path(__file__).parent / "static" / "index.html"
 
 
 def _performance_store() -> PerformanceStore:
-    # On Render Free this path is ephemeral; users can export a CSV backup.
+    database_url = os.getenv("DATABASE_URL")
+    if database_url:
+        return PostgresPerformanceStore(database_url)
+    # SQLite is convenient locally but ephemeral on most free web hosts.
     path = os.getenv("PERFORMANCE_DB_PATH", "data/performance.sqlite3")
     return PerformanceStore(path)
 
@@ -141,7 +145,7 @@ def health() -> dict:
             "ai_configured": bool(os.getenv("AI_API_KEY") and os.getenv("AI_MODEL")),
             "dashboard_auth_configured": bool(os.getenv("DASHBOARD_PASSWORD")),
         },
-        "storage": "local_sqlite; durability depends on host filesystem",
+        "storage": "postgres" if os.getenv("DATABASE_URL") else "local_sqlite; durability depends on host filesystem",
         "scan_cache_seconds": CACHE_SECONDS,
     }
 
