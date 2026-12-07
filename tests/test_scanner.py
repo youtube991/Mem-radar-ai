@@ -124,3 +124,25 @@ def test_market_merge_uses_newest_quote_and_ignores_metadata_only_timestamp():
     assert token["price_usd"] == 0.2
     assert token["market_data_source"] == "newer"
     assert token["market_data_observed_at"] == newer
+
+
+def test_malformed_provider_metadata_does_not_crash_and_unknown_risk_is_not_zero():
+    data = scan_once({
+        "untrusted": lambda: result({
+            "chain": "base",
+            "address": "0xmalformed",
+            "audit": "not-an-object",
+            "security_evidence": ["not-an-object"],
+            "transactions_1h": "not-an-object",
+            "stats_1h": ["not-an-object"],
+            "first_pool": "not-an-object",
+            "price_usd": 0.01,
+            "liquidity_usd": 10000,
+            "volume_24h_usd": 20000,
+            "observed_at": datetime.now(UTC).isoformat(),
+        })
+    })
+    candidate = data["watchlist"][0]
+    assert candidate["security_risk_score"] is None
+    assert candidate["critical_security_passed"] is False
+    assert data["qualified_count"] == 0
