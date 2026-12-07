@@ -106,3 +106,13 @@ def test_confidential_mint_burn_and_permissioned_burn_are_sensitive():
     assert "confidential_mint_burn" in report["sensitive_extensions"]
     assert "permissioned_burn" in report["sensitive_extensions"]
     assert report["extensions_reviewed"] is False
+
+
+def test_mint_close_and_interest_bearing_extensions_require_review():
+    report = decode_mint_extensions(_mint_with_extensions(
+        (3, bytes(32)),
+        (10, bytes(52)),
+    ))
+    assert "mint_close_authority" in report["sensitive_extensions"]
+    assert "interest_bearing_config" in report["sensitive_extensions"]
+    assert report["extensions_reviewed"] is False
