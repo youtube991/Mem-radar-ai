@@ -10,14 +10,22 @@ from typing import Any
 # Token-2022 ExtensionType discriminants from the SPL Token interface.
 EXTENSION_NAMES = {
     1: "transfer_fee_config",
+    2: "transfer_fee_amount",
     3: "mint_close_authority",
     4: "confidential_transfer_mint",
+    5: "confidential_transfer_account",
     6: "default_account_state",
+    7: "immutable_owner",
+    8: "memo_transfer",
     9: "non_transferable",
     10: "interest_bearing_config",
+    11: "cpi_guard",
     12: "permanent_delegate",
+    13: "non_transferable_account",
     14: "transfer_hook",
+    15: "transfer_hook_account",
     16: "confidential_transfer_fee_config",
+    17: "confidential_transfer_fee_amount",
     18: "metadata_pointer",
     19: "token_metadata",
     20: "group_pointer",
@@ -29,6 +37,18 @@ EXTENSION_NAMES = {
     26: "pausable_config",
     27: "pausable_account",
     28: "permissioned_burn",
+}
+
+ACCOUNT_ONLY_EXTENSIONS = {
+    "transfer_fee_amount",
+    "confidential_transfer_account",
+    "immutable_owner",
+    "memo_transfer",
+    "cpi_guard",
+    "non_transferable_account",
+    "transfer_hook_account",
+    "confidential_transfer_fee_amount",
+    "pausable_account",
 }
 
 # These extensions can directly affect whether/how tokens can be transferred
@@ -157,6 +177,9 @@ def decode_mint_extensions(data: bytes) -> dict[str, Any]:
         names.append(name)
         if name in SENSITIVE_EXTENSIONS:
             sensitive.append(name)
+        if name in ACCOUNT_ONLY_EXTENSIONS:
+            result["unexpected_account_extensions"].append(name)
+            continue
 
         if name == "transfer_fee_config":
             result["transfer_fee_config"] = _parse_transfer_fee(value)
@@ -179,8 +202,6 @@ def decode_mint_extensions(data: bytes) -> dict[str, Any]:
                 raise ValueError("Token-2022 TransferHook must be 64 bytes")
             result["transfer_hook_present"] = True
             result["transfer_hook_program_id_present"] = _pubkey_present(value[32:64])
-        elif name == "pausable_account":
-            result["unexpected_account_extensions"].append(name)
         elif name == "pausable_config":
             if len(value) != 33 or value[32] not in {0, 1}:
                 raise ValueError("Token-2022 PausableConfig has an invalid layout")
