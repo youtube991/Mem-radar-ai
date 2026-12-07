@@ -51,3 +51,31 @@ def test_model_confidence_must_be_bounded():
     }
     with pytest.raises(ValueError):
         analyze_candidate({"chain": "solana", "address": "mint1"}, lambda _: response)
+
+
+def test_ai_receives_security_gate_and_token2022_evidence_but_not_holder_wallet():
+    seen = {}
+
+    def model(request):
+        seen.update(request)
+        return {
+            "summary": "Token-2022 uzantı durumu ve satış simülasyonu incelendi.",
+            "positive_signals": [],
+            "risks": ["Kritik güvenlik kanıtları eksik."],
+            "unknowns": ["İkincil likidite havuzları doğrulanmadı."],
+            "confidence": 0.5,
+        }
+
+    result = analyze_candidate({
+        "chain": "solana",
+        "address": "mint1",
+        "critical_security_passed": False,
+        "missing_critical_checks": ["lp_locked"],
+        "token_2022_extensions_reviewed": False,
+        "jupiter_sell_simulation_status": "inconclusive",
+        "jupiter_sell_simulation_taker": "public-holder-address",
+    }, model)
+    assert result.ok
+    assert seen["evidence"]["token_2022_extensions_reviewed"] is False
+    assert seen["evidence"]["jupiter_sell_simulation_status"] == "inconclusive"
+    assert "jupiter_sell_simulation_taker" not in seen["evidence"]
