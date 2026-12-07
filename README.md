@@ -63,3 +63,6 @@ Each module has deterministic offline tests. CI runs Ruff and pytest. A passing 
 - `render.yaml` defines a separate Free-tier Frankfurt web service with auto-deploy disabled. It is a blueprint only; no Render service is created or deployed. Production mode refuses public access until `DASHBOARD_PASSWORD` is set.
 
 - Performance checkpoints continue to query old recommendations by token address through DexScreener when they are no longer in the discovery watchlist; stale watchlist prices are not recorded. Actual elapsed time and a separate performance CSV are available.
+
+- Deterministic ranking excludes tokens whose reported sell tax exceeds 10%, even if a single provider simulation reports a route as sellable. Non-finite prices and performance metrics are rejected rather than stored.
+- Token-2022 extension discriminants are aligned with the current Solana Developer Docs enum; account-only extensions encountered in mint TLV data are explicitly flagged instead of treated as reviewed.
