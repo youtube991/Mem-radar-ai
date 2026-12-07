@@ -5,7 +5,6 @@ from typing import Any
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
 
-
 ALLOWED_EVIDENCE = {
     "chain", "address", "symbol", "name", "price_usd", "liquidity_usd",
     "volume_24h_usd", "buys_1h", "sells_1h", "age_minutes",
@@ -44,7 +43,7 @@ def analyze_candidate(
     }
     response = model_client(request)
     if not isinstance(response, dict):
-        raise ValueError("AI provider must return a JSON object")
+        raise TypeError("AI provider must return a JSON object")
     summary = response.get("summary")
     if not isinstance(summary, str) or not summary.strip() or len(summary) > 1200:
         raise ValueError("AI summary must be a non-empty string up to 1200 characters")
