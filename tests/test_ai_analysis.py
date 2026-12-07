@@ -79,3 +79,45 @@ def test_ai_receives_security_gate_and_token2022_evidence_but_not_holder_wallet(
     assert seen["evidence"]["token_2022_extensions_reviewed"] is False
     assert seen["evidence"]["jupiter_sell_simulation_status"] == "inconclusive"
     assert "jupiter_sell_simulation_taker" not in seen["evidence"]
+
+
+def test_ai_evidence_is_bounded_and_non_json_values_are_discarded():
+    seen = {}
+
+    def model(request):
+        seen.update(request)
+        return {
+            "summary": "Bounded evidence snapshot.",
+            "positive_signals": [],
+            "risks": [],
+            "unknowns": [],
+            "confidence": 0.5,
+        }
+
+    result = analyze_candidate({
+        "chain": "solana",
+        "address": "mint1",
+        "name": "N" * 1000,
+        "security_findings": ["F" * 1000] * 50,
+        "unapproved_secret": "must-not-leak",
+        "not_json": object(),
+    }, model)
+    assert result.ok
+    assert len(seen["evidence"]["name"]) == 500
+    assert len(seen["evidence"]["security_findings"]) == 20
+    assert len(seen["evidence"]["security_findings"][0]) == 500
+    assert "unapproved_secret" not in seen["evidence"]
+    assert seen["evidence"]["not_json"] is None
+
+
+def test_ai_rejects_non_string_or_oversized_token_identity():
+    called = False
+
+    def model(_):
+        nonlocal called
+        called = True
+        return {}
+
+    result = analyze_candidate({"chain": "solana", "address": ["bad"]}, model)
+    assert not result.ok
+    assert called is False
