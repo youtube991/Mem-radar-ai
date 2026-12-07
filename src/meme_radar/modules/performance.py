@@ -222,14 +222,6 @@ class PerformanceStore:
         if price_usd <= 0 or not price_source.strip():
             return None
         checkpoints = ((1, "1h"), (24, "24h"), (168, "7d"), (720, "30d"))
-        due_checkpoint = None
-        for index, (hours, name) in enumerate(checkpoints):
-            upper = checkpoints[index + 1][0] if index + 1 < len(checkpoints) else float("inf")
-            if hours <= elapsed_hours < upper:
-                due_checkpoint = name
-                break
-        if due_checkpoint is None:
-            return None
         with self._connect() as conn:
             row = conn.execute("""
                 SELECT * FROM recommendations
@@ -241,6 +233,14 @@ class PerformanceStore:
             recommended_at = datetime.fromisoformat(row["recommended_at"])
             elapsed_hours = (observed_at.astimezone(UTC) - recommended_at.astimezone(UTC)).total_seconds() / 3600
             if elapsed_hours < 0:
+                return None
+            due_checkpoint = None
+            for index, (hours, name) in enumerate(checkpoints):
+                upper = checkpoints[index + 1][0] if index + 1 < len(checkpoints) else float("inf")
+                if hours <= elapsed_hours < upper:
+                    due_checkpoint = name
+                    break
+            if due_checkpoint is None:
                 return None
             existing = {
                 item["checkpoint"] for item in conn.execute(
