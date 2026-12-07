@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
-from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
 from meme_radar import scanner
+from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
 
 
 def test_evm_scan_enriches_sellability_but_does_not_invent_lp_lock(monkeypatch):
