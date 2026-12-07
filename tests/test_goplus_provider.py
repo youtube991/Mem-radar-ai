@@ -46,8 +46,9 @@ def test_all_locked_top_lp_sample_is_not_promoted_to_verified_true():
                 SOL_MINT: {
                     "lp_holders": [{
                         "percent": "1",
+                        "balance": "1000",
                         "is_locked": "1",
-                        "locked_detail": [{"end_time": "4102444800"}],
+                        "locked_detail": [{"amount": "1000", "end_time": "4102444800"}],
                     }],
                 }
             },
