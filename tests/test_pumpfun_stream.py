@@ -12,7 +12,7 @@ from meme_radar.providers.pumpfun_stream import (
 
 def _b58(data):
     alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
-    zeros = len(data) - len(data.lstrip(b"\\x00"))
+    zeros = len(data) - len(data.lstrip(b"\x00"))
     number = int.from_bytes(data, "big")
     result = ""
     while number:
@@ -32,12 +32,12 @@ def _event_data():
         + string("Stream token") + string("LIVE") + string("https://example.invalid/m.json")
         + key(1) + key(2) + key(3) + key(4)
         + struct.pack("<qQQQQ", 1_796_000_000, 100, 200, 300, 400)
-        + key(5) + b"\\x00\\x00" + key(6) + struct.pack("<QQ", 500, 250) + b"\\x00\\x01"
+        + key(5) + b"\x00\x00" + key(6) + struct.pack("<QQ", 500, 250) + b"\x00\x01"
     )
 
 
 def test_base58_decode_round_trip():
-    raw = b"\\x00\\x00hello world"
+    raw = b"\x00\x00hello world"
     assert _base58_decode(_b58(raw)) == raw
 
 
