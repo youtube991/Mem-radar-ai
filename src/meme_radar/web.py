@@ -68,6 +68,23 @@ def _record_scan_recommendations(result: dict) -> None:
             )},
         ))
 
+    # Checkpoint observations are appended against the original recommendation.
+    for item in result.get("watchlist", []):
+        price = item.get("price_usd")
+        chain, address = item.get("chain"), item.get("address")
+        if not isinstance(price, (int, float)) or price <= 0 or not chain or not address:
+            continue
+        sources = item.get("sources") or [item.get("source") or "unknown"]
+        store.record_due_observation(
+            chain=str(chain),
+            token_address=str(address),
+            price_usd=float(price),
+            price_source=", ".join(map(str, sources)),
+            liquidity_usd=item.get("liquidity_usd"),
+            volume_24h_usd=item.get("volume_24h_usd"),
+            market_cap_usd=item.get("market_cap_usd"),
+        )
+
 
 @app.get("/", response_class=HTMLResponse)
 def home(_authenticated: bool = Depends(require_dashboard_password)) -> str:
