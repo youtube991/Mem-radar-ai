@@ -198,3 +198,93 @@ class PerformanceStore:
                 FROM recommendations ORDER BY recommended_at DESC LIMIT ?
             """, (limit,)).fetchall()
         return [dict(row) for row in rows]
+
+
+    def record_due_observation(
+        self,
+        *,
+        chain: str,
+        token_address: str,
+        price_usd: float,
+        price_source: str,
+        observed_at: datetime | None = None,
+        liquidity_usd: float | None = None,
+        volume_24h_usd: float | None = None,
+        market_cap_usd: float | None = None,
+    ) -> dict[str, Any] | None:
+        """Record the first observation after each 1h/24h/7d/30d checkpoint.
+
+        The recommendation snapshot is never modified. Each checkpoint is
+        inserted at most once for a recommendation.
+        """
+        observed_at = observed_at or datetime.now(UTC)
+        observed_iso = _utc_iso(observed_at)
+        if price_usd <= 0 or not price_source.strip():
+            return None
+        checkpoints = ((1, "1h"), (24, "24h"), (168, "7d"), (720, "30d"))
+        with self._connect() as conn:
+            row = conn.execute("""
+                SELECT * FROM recommendations
+                WHERE lower(chain) = lower(?) AND lower(token_address) = lower(?)
+                ORDER BY recommended_at DESC LIMIT 1
+            """, (chain, token_address)).fetchone()
+            if row is None:
+                return None
+            recommended_at = datetime.fromisoformat(row["recommended_at"])
+            elapsed_hours = (observed_at.astimezone(UTC) - recommended_at.astimezone(UTC)).total_seconds() / 3600
+            if elapsed_hours < 0:
+                return None
+            due = [name for hours, name in checkpoints if elapsed_hours >= hours]
+            if not due:
+                return None
+            existing = {
+                item["checkpoint"] for item in conn.execute(
+                    "SELECT checkpoint FROM observations WHERE recommendation_id = ?",
+                    (row["recommendation_id"],),
+                ).fetchall()
+            }
+            checkpoint = next((name for name in due if name not in existing), None)
+            if checkpoint is None:
+                return None
+            observation_id = str(uuid.uuid4())
+            conn.execute("""
+                INSERT INTO observations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                observation_id, row["recommendation_id"], observed_iso, checkpoint,
+                price_usd, price_source, liquidity_usd, volume_24h_usd, market_cap_usd,
+            ))
+            return {
+                "recommendation_id": row["recommendation_id"],
+                "observation_id": observation_id,
+                "checkpoint": checkpoint,
+            }
+
+    def list_performance(self, limit: int = 250) -> list[dict[str, Any]]:
+        """List recommendation snapshots with their latest recorded return."""
+        if not 1 <= limit <= 1000:
+            raise ValueError("limit must be between 1 and 1000")
+        with self._connect() as conn:
+            rows = conn.execute("""
+                SELECT r.recommendation_id, r.chain, r.token_address, r.symbol,
+                       r.recommended_at, r.recommended_price_usd, r.price_source,
+                       r.score, r.risk_level, o.observed_at, o.checkpoint,
+                       o.price_usd AS latest_price_usd, o.price_source AS latest_price_source
+                FROM recommendations r
+                LEFT JOIN observations o ON o.observation_id = (
+                    SELECT o2.observation_id FROM observations o2
+                    WHERE o2.recommendation_id = r.recommendation_id
+                    ORDER BY o2.observed_at DESC, o2.observation_id DESC LIMIT 1
+                )
+                ORDER BY r.recommended_at DESC LIMIT ?
+            """, (limit,)).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            if item["latest_price_usd"] is not None:
+                item["change_pct"] = (
+                    float(item["latest_price_usd"]) / float(item["recommended_price_usd"]) - 1
+                ) * 100
+            else:
+                item["change_pct"] = None
+            result.append(item)
+        return result
