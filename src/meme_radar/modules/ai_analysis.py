@@ -9,8 +9,19 @@ ALLOWED_EVIDENCE = {
     "chain", "address", "symbol", "name", "price_usd", "liquidity_usd",
     "volume_24h_usd", "buys_1h", "sells_1h", "age_minutes",
     "security_risk_score", "security_verdict", "security_findings",
+    "security_evidence_coverage", "critical_security_passed",
+    "missing_critical_checks", "failed_critical_checks",
     "holder_risk_score", "holder_verdict", "holder_findings",
     "organic_score", "is_verified", "quote_age_seconds", "source",
+    "market_data_source", "market_data_observed_at",
+    "token_program", "token_2022_extensions_present",
+    "token_2022_extensions_reviewed", "token_2022_extension_report",
+    "sell_simulation_success", "jupiter_sell_route_available",
+    "jupiter_sell_simulation_status", "rugcheck_score_normalized",
+    "rugcheck_lp_locked_pct", "goplus_is_in_dex",
+    "goplus_lp_locked_pct_reported", "goplus_lp_unlocked_pct_reported",
+    "goplus_lp_lock_scope", "goplus_non_transferable",
+    "goplus_default_account_state",
 }
 
 
