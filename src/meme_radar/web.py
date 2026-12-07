@@ -54,13 +54,19 @@ _basic = HTTPBasic(auto_error=False)
 
 def require_dashboard_password(credentials: Annotated[HTTPBasicCredentials | None, Depends(_basic)]) -> bool:
     expected = os.getenv("DASHBOARD_PASSWORD")
+    production = os.getenv("APP_ENV", "development").lower() == "production"
     if not expected:
-        if os.getenv("APP_ENV", "development").lower() == "production":
+        if production:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="DASHBOARD_PASSWORD must be configured before public access",
             )
         return True  # Local development only.
+    if production and len(expected) < 16:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="DASHBOARD_PASSWORD must contain at least 16 characters in production",
+        )
     if credentials is None or not compare_digest(credentials.password, expected):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
