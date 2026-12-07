@@ -23,9 +23,11 @@ EXTENSION_NAMES = {
     20: "group_pointer",
     21: "token_group",
     22: "group_member_pointer",
-    23: "token_group_member",
-    25: "scaled_ui_amount",
-    26: "pausable_config",
+    23: "confidential_mint_burn",
+    24: "scaled_ui_amount",
+    25: "pausable_config",
+    26: "pausable_account",
+    27: "permissioned_burn",
 }
 
 # These extensions can directly affect whether/how tokens can be transferred
@@ -38,7 +40,11 @@ SENSITIVE_EXTENSIONS = {
     "permanent_delegate",
     "transfer_hook",
     "confidential_transfer_fee_config",
+    "confidential_mint_burn",
+    "scaled_ui_amount",
     "pausable_config",
+    "pausable_account",
+    "permissioned_burn",
 }
 
 
@@ -125,6 +131,7 @@ def decode_mint_extensions(data: bytes) -> dict[str, Any]:
         "transfer_hook_program_id_present": False,
         "pausable_config": None,
         "mint_close_authority_present": False,
+        "unexpected_account_extensions": [],
     }
     if len(data) <= 165 or data[165] != 1:
         # Do not interpret arbitrary trailing bytes as extension TLV.
@@ -169,6 +176,8 @@ def decode_mint_extensions(data: bytes) -> dict[str, Any]:
                 raise ValueError("Token-2022 TransferHook must be 64 bytes")
             result["transfer_hook_present"] = True
             result["transfer_hook_program_id_present"] = _pubkey_present(value[32:64])
+        elif name == "pausable_account":
+            result["unexpected_account_extensions"].append(name)
         elif name == "pausable_config":
             if len(value) != 33 or value[32] not in {0, 1}:
                 raise ValueError("Token-2022 PausableConfig has an invalid layout")
@@ -184,7 +193,7 @@ def decode_mint_extensions(data: bytes) -> dict[str, Any]:
     result["extension_names"] = names
     result["unknown_extension_types"] = unknown
     result["sensitive_extensions"] = sensitive
-    result["extensions_reviewed"] = not unknown and not sensitive
+    result["extensions_reviewed"] = not unknown and not sensitive and not result["unexpected_account_extensions"]
     if unknown:
         result["parse_warning"] = "Unknown Token-2022 extension types are present"
     elif sensitive:
