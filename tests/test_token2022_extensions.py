@@ -1,0 +1,93 @@
+from meme_radar.providers.token2022 import decode_mint_extensions
+
+
+def _mint_with_extensions(*entries):
+    base = bytearray(166)
+    base[44] = 6
+    base[45] = 1
+    base[165] = 1
+    for extension_type, value in entries:
+        base.extend(extension_type.to_bytes(2, "little"))
+        base.extend(len(value).to_bytes(2, "little"))
+        base.extend(value)
+    return bytes(base)
+
+
+def _assert_raises(expected, callback):
+    try:
+        callback()
+    except ValueError as exc:
+        assert expected in str(exc)
+    else:
+        raise AssertionError("expected ValueError was not raised")
+
+
+def test_no_extension_mint_is_reviewed_without_extension_claims():
+    report = decode_mint_extensions(bytes(82))
+    assert report["extensions_present"] is False
+    assert report["extensions_reviewed"] is True
+
+
+def test_transfer_fee_configuration_decodes_old_and_new_fee_schedules():
+    fee = bytearray(108)
+    fee[72:80] = (10).to_bytes(8, "little")
+    fee[80:88] = (500).to_bytes(8, "little")
+    fee[88:90] = (250).to_bytes(2, "little")
+    fee[90:98] = (20).to_bytes(8, "little")
+    fee[98:106] = (900).to_bytes(8, "little")
+    fee[106:108] = (500).to_bytes(2, "little")
+    report = decode_mint_extensions(_mint_with_extensions((1, bytes(fee))))
+    assert report["transfer_fee_config"]["older"]["basis_points"] == 250
+    assert report["transfer_fee_config"]["newer"]["basis_points"] == 500
+    assert report["extensions_reviewed"] is False
+    assert "transfer_fee_config" in report["sensitive_extensions"]
+
+
+def test_frozen_default_state_and_non_transferable_are_flagged():
+    report = decode_mint_extensions(
+        _mint_with_extensions((6, b"\\x02"), (9, b""))
+    )
+    assert report["default_account_state"] == "frozen"
+    assert report["non_transferable"] is True
+    assert report["extensions_reviewed"] is False
+
+
+def test_permanent_delegate_transfer_hook_and_pausable_are_detected():
+    report = decode_mint_extensions(
+        _mint_with_extensions(
+            (12, b"\\x03" * 32),
+            (14, b"\\x00" * 32 + b"\\x04" * 32),
+            (26, b"\\x05" * 32 + b"\\x01"),
+        )
+    )
+    assert report["permanent_delegate_present"] is True
+    assert report["transfer_hook_present"] is True
+    assert report["transfer_hook_program_id_present"] is True
+    assert report["pausable_config"]["paused"] is True
+    assert report["extensions_reviewed"] is False
+
+
+def test_unknown_extension_is_not_treated_as_reviewed():
+    report = decode_mint_extensions(_mint_with_extensions((65000, b"abc")))
+    assert report["unknown_extension_types"] == [65000]
+    assert report["extensions_reviewed"] is False
+
+
+def test_duplicate_extension_type_is_rejected():
+    _assert_raises(
+        "duplicate extension",
+        lambda: decode_mint_extensions(_mint_with_extensions((9, b""), (9, b""))),
+    )
+
+
+def test_truncated_tlv_is_rejected():
+    _assert_raises(
+        "value is truncated",
+        lambda: decode_mint_extensions(bytes(166) + b"\\x01\\x00\\x04\\x00x"),
+    )
+
+
+def test_unexpected_trailing_bytes_without_mint_marker_remain_unreviewed():
+    report = decode_mint_extensions(bytes(166) + b"\\x01\\x00\\x01\\x00x")
+    assert report["extensions_reviewed"] is False
+    assert "Unexpected trailing bytes" in report["parse_warning"]
