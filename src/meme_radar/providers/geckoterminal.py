@@ -50,6 +50,7 @@ def fetch_new_pools(
             "price_usd": attrs.get("base_token_price_usd"),
             "liquidity_usd": attrs.get("reserve_in_usd"),
             "volume_24h_usd": (attrs.get("volume_usd") or {}).get("h24"),
+            "transactions_1h": (attrs.get("transactions") or {}).get("h1") or {},
             "observed_at": now.isoformat(),
         })
     return ModuleResult(
