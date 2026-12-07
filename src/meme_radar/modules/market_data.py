@@ -6,7 +6,7 @@ Provider-specific adapters implement MarketDataProvider separately.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Iterable, Protocol
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
@@ -68,7 +68,7 @@ def normalize_quote(raw: dict[str, Any], source: str, *, now: datetime | None = 
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
-    age = (now.astimezone(timezone.utc) - observed.astimezone(timezone.utc)).total_seconds()
+    age = (now.astimezone(timezone.utc) - observed.astimezone(UTC)).total_seconds()
     if age < -30:
         raise ValueError("quote timestamp is too far in the future")
     if age > max_age_seconds:
@@ -105,7 +105,7 @@ def collect_quotes(providers: Iterable[MarketDataProvider], chain: str,
                         quotes[key] = quote
                 except (TypeError, ValueError) as exc:
                     warnings.append(f"{provider.name}: quote skipped ({exc})")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - provider failure isolation is intentional
             errors.append(f"{provider.name}: provider failed ({type(exc).__name__})")
 
     items = tuple({
