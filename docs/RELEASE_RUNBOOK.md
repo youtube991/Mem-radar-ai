@@ -6,14 +6,14 @@ This project is still a draft. Applying the Render Blueprint and configuring sec
 
 1. Open the repository in Render and apply `render.yaml`.
 2. Keep the service on the Free plan and auto-deploy disabled until the first validation is complete.
-3. Set a strong `DASHBOARD_PASSWORD` before exposing the app. `APP_ENV=production` deliberately returns HTTP 503 for protected routes until this is configured.
+3. Set a strong `DASHBOARD_PASSWORD` and configure `DATABASE_URL` before exposing the app. `APP_ENV=production` deliberately returns HTTP 503 for protected routes until both authentication and durable Postgres storage are configured.
 4. The Blueprint defaults `PUMPFUN_STREAM_ENABLED=false`. Enable it only after a reliable Solana RPC/WebSocket endpoint is configured.
 
 Render Free web services sleep after 15 minutes without inbound traffic and their local filesystem is ephemeral. Do not rely on local SQLite for durable performance history on this host.
 
 ## 2. Durable database without a monthly server
 
-Use a PostgreSQL provider with a free tier, such as Neon Free, and place its connection URL in Render as `DATABASE_URL`. The app selects PostgreSQL automatically when this variable is present; otherwise it falls back to local SQLite.
+Use a PostgreSQL provider with a free tier, such as Neon Free, and place its connection URL in Render as `DATABASE_URL`. The app selects PostgreSQL automatically when this variable is present; otherwise it falls back to local SQLite for development. Production dashboard and scan routes refuse to operate without `DATABASE_URL` so recommendation history is not silently stored on an ephemeral filesystem.
 
 Install the optional driver with the Blueprint build command:
 
