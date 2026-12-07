@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from math import isfinite
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -40,6 +41,16 @@ class RecommendationSnapshot:
     def validate(self) -> None:
         if not self.chain.strip() or not self.token_address.strip() or not self.symbol.strip():
             raise ValueError("chain, token_address and symbol are required")
+        numeric_fields = {
+            "recommended_price_usd": self.recommended_price_usd,
+            "price_band_low_usd": self.price_band_low_usd,
+            "price_band_high_usd": self.price_band_high_usd,
+        }
+        if self.score is not None:
+            numeric_fields["score"] = self.score
+        for name, value in numeric_fields.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
+                raise ValueError(f"{name} must be a finite number")
         if self.recommended_price_usd <= 0:
             raise ValueError("recommended price must be positive")
         if self.price_band_low_usd <= 0 or self.price_band_high_usd <= 0:
@@ -65,8 +76,25 @@ class PriceObservation:
     def validate(self) -> None:
         if not self.recommendation_id.strip():
             raise ValueError("recommendation_id is required")
-        if self.price_usd <= 0:
-            raise ValueError("observed price must be positive")
+        if (
+            isinstance(self.price_usd, bool)
+            or not isinstance(self.price_usd, (int, float))
+            or not isfinite(self.price_usd)
+            or self.price_usd <= 0
+        ):
+            raise ValueError("observed price must be a finite positive number")
+        for name, value in (
+            ("liquidity_usd", self.liquidity_usd),
+            ("volume_24h_usd", self.volume_24h_usd),
+            ("market_cap_usd", self.market_cap_usd),
+        ):
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not isfinite(value)
+                or value < 0
+            ):
+                raise ValueError(f"{name} must be a finite non-negative number")
         if not self.price_source.strip() or not self.checkpoint.strip():
             raise ValueError("price_source and checkpoint are required")
         _utc_iso(self.observed_at)
