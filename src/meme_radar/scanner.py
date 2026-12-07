@@ -476,8 +476,8 @@ def scan_once(
         }
     else:
         provider_status["goplus_evm"] = {
-            "ok": False, "count": 0, "errors": [], "attempted": 0,
-            "configured": False,
+            "ok": True, "count": 0, "errors": [], "attempted": 0,
+            "configured": False, "status": "disabled",
             "scope": "GOPLUS_ACCESS_TOKEN required; no request sent",
         }
 
@@ -502,8 +502,8 @@ def scan_once(
     ai_analyzer = create_ai_analyzer()
     if ai_analyzer is None:
         provider_status["ai_model"] = {
-            "ok": False, "count": 0, "errors": ["AI_API_KEY and AI_MODEL are not configured"],
-            "configured": False,
+            "ok": True, "count": 0, "errors": [], "status": "disabled",
+            "configured": False, "scope": "AI_API_KEY and AI_MODEL required; no model call sent",
         }
     else:
         ai_ok = 0
