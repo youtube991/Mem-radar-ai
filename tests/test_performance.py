@@ -102,7 +102,7 @@ def test_checkpoint_is_recorded_once_when_elapsed_and_return_is_calculated(tmp_p
     )
 
     assert first["recommendation_id"] == rec_id
-    assert first["checkpoint"] == "1h"
+    assert first["checkpoint"] == "24h"
     assert second is None
     report = store.report(rec_id)
     assert report["observations"][0]["change_pct"] == pytest.approx(100.0)
