@@ -199,10 +199,17 @@ def _record_scan_recommendations(result: dict) -> None:
                 if not isinstance(price, (int, float)) or isinstance(price, bool) or price <= 0:
                     continue
                 observed_value = quote.get("observed_at")
-                observed_at = (
-                    datetime.fromisoformat(observed_value)
-                    if isinstance(observed_value, str) else datetime.now(UTC)
-                )
+                if not isinstance(observed_value, str):
+                    continue
+                try:
+                    observed_at = datetime.fromisoformat(observed_value)
+                except ValueError:
+                    continue
+                if observed_at.tzinfo is None:
+                    continue
+                quote_age = (datetime.now(UTC) - observed_at.astimezone(UTC)).total_seconds()
+                if quote_age < -30 or quote_age > 300:
+                    continue
                 store.record_due_observation(
                     chain=str(recommendation["chain"]),
                     token_address=str(recommendation["token_address"]),
