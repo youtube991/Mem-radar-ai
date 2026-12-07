@@ -181,6 +181,7 @@ def scan_once(
                 result = future.result()
                 if result.ok and result.items:
                     record.update(result.items[0])
+                    warnings.extend(result.warnings)
                     risk_ok += 1
                 else:
                     risk_errors += 1
@@ -191,7 +192,7 @@ def scan_once(
         "count": risk_ok,
         "errors": ["One or more token risk lookups failed"] if risk_errors else [],
         "attempted": len(solana_records),
-        "scope": "mint authorities and sampled holders; honeypot and LP lock remain unknown",
+        "scope": "mint authorities, sampled holders and Token-2022 extensions; honeypot and verified LP lock remain unknown",
     }
 
     # RugCheck adds independent risk context. Its LP percentage is never
