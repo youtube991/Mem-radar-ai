@@ -1,11 +1,13 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from meme_radar.modules.market_data import (
-    FixtureMarketProvider, collect_quotes, normalize_quote,
+    FixtureMarketProvider,
+    collect_quotes,
+    normalize_quote,
 )
 
 
-NOW = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
 
 
 def quote(**overrides):
