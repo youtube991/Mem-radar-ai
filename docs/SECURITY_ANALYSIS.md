@@ -39,3 +39,9 @@ No wallet connection, private-key storage, transaction signing, order execution,
 - The model receives an explicit allowlist of market and security evidence. Public holder wallet addresses, private-key-like fields, and other unapproved fields are not forwarded.
 - The deterministic ranking is computed before AI explanations. AI output cannot change scores, eligibility, or ordering.
 - AI responses are schema-validated and shown as explanations with a disclaimer; model errors do not hide the deterministic scan.
+
+## Performance storage and scheduling
+- Set `DATABASE_URL` to use PostgreSQL; install the optional dependency with `pip install -e ".[postgres]"`.
+- Without `DATABASE_URL`, the app uses local SQLite. On ephemeral hosts, this history can be lost after restarts or deploys.
+- Neon Free is an optional $0/month PostgreSQL option with published compute, storage and transfer quotas; compute scales to zero after inactivity. It is suitable for a low-cost prototype, not a production uptime/backup guarantee.
+- Scheduled scans require a reachable deployed app and configured scheduler secrets. No database or Render service is provisioned by this repository change.
