@@ -1,19 +1,28 @@
 # Security analysis module
 
-**Status:** isolated deterministic analysis core; no live chain scanners or contract simulators connected.
+**Status:** deterministic evidence analysis plus bounded read-only Solana and EVM provider adapters. It is not a contract audit.
 
 ## Inputs
-The module accepts externally collected evidence for honeypot simulation, sell availability, mint/freeze authority, liquidity lock, largest-holder concentration, deployer share, and sell tax.
+The module accepts evidence for honeypot simulation, sell availability, mint/freeze authority, liquidity lock, largest-holder concentration, deployer share, sell tax, and Token-2022 extension review.
 
 ## Behavior
-- Missing evidence is marked `unknown`, never assumed safe.
+- Missing evidence is marked unknown, never assumed safe.
 - A reported honeypot or disabled selling is a critical-risk result.
+- Critical checks require an explicit negative honeypot result, explicit successful sellability evidence, and LP-lock evidence.
+- Token-2022 mints additionally require extension review to be explicitly complete.
+- Unknown, malformed, duplicate, or unrecognized Token-2022 TLV data fails closed.
 - Risk score and evidence coverage are shown separately.
 - Thresholds are explicit and configurable.
-- The module returns evidence findings, not a buy/sell recommendation.
+
+## Provider evidence
+- Solana mint authority, freeze authority and sampled holder concentration are read from public RPC.
+- Token-2022 mint extensions are decoded conservatively: transfer-fee schedules, default account state, non-transferability, permanent delegate, transfer hook, pausable configuration, and newer sensitive extension discriminants are surfaced.
+- Jupiter Swap API v2 is queried without a taker wallet. A token-to-SOL quote demonstrates route availability only; it is not a sell simulation and never sets `sell_enabled=true`.
+- RugCheck summary contributes a normalized risk score and provider-reported LP lock percentage. That percentage is not promoted to verified `lp_locked=true`; the locker endpoint requires authenticated access and independent on-chain verification remains a release blocker.
+- EVM Honeypot.is sell simulation is limited to Ethereum, BSC and Base.
 
 ## Limitations
-A clean result means only that no major flag was detected in the supplied evidence. It is not a security audit or guarantee. Chain-specific scanners, reliable data provenance, simulation, and provider failure handling are required before production use.
+A clean result means only that no major flag was detected in supplied evidence. It is not a guarantee. Transfer-hook execution, token-specific route failures, locker ownership and expiry, and provider freshness require deeper checks. A quote or third-party LP percentage cannot replace on-chain verification. Provider failures leave evidence unknown and candidates excluded.
 
 ## Safety boundary
-No wallet connection, transaction signing, order execution, or funds access.
+No wallet connection, private-key storage, transaction signing, order execution, transfer, or funds access.
