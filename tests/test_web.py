@@ -74,6 +74,11 @@ def test_scan_records_recommendation_history_and_csv_backup(monkeypatch, tmp_pat
     assert "TokenAddress123" in backup.text
     assert "recommendation_id" in backup.text
 
+    performance_backup = client.get("/api/performance/export.csv")
+    assert performance_backup.status_code == 200
+    assert "elapsed_seconds" in performance_backup.text
+    assert "checkpoint" in performance_backup.text
+
 
 def test_recommendation_endpoints_require_password(monkeypatch, tmp_path):
     monkeypatch.setenv("DASHBOARD_PASSWORD", "test-only-password")
