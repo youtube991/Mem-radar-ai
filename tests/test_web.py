@@ -73,3 +73,42 @@ def test_recommendation_endpoints_require_password(monkeypatch, tmp_path):
     client = TestClient(web.app)
     assert client.get("/api/recommendations").status_code == 401
     assert client.get("/api/recommendations/export.csv").status_code == 401
+
+
+
+def test_performance_api_reports_price_only_results(monkeypatch, tmp_path):
+    from datetime import UTC, datetime, timedelta
+
+    from meme_radar.modules.performance import (
+        PerformanceStore,
+        PriceObservation,
+        RecommendationSnapshot,
+    )
+
+    monkeypatch.setenv("PERFORMANCE_DB_PATH", str(tmp_path / "history.sqlite3"))
+    store = PerformanceStore(tmp_path / "history.sqlite3")
+    snapshot = RecommendationSnapshot(
+        chain="solana",
+        token_address="TokenAddress123",
+        symbol="TEST",
+        recommended_price_usd=0.001,
+        price_band_low_usd=0.001,
+        price_band_high_usd=0.001,
+        price_source="fixture",
+        recommended_at=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+    rec_id = store.record_recommendation(snapshot)
+    store.record_observation(PriceObservation(
+        recommendation_id=rec_id,
+        price_usd=0.002,
+        price_source="fixture",
+        checkpoint="24h",
+        observed_at=snapshot.recommended_at + timedelta(hours=24),
+    ))
+    response = TestClient(web.app).get("/api/performance")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["observed_count"] == 1
+    assert payload["win_rate_pct"] == 100
+    assert payload["items"][0]["change_pct"] == 100
+    assert payload["returns_are_price_only"] is True
