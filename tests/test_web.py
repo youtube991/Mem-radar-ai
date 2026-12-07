@@ -258,3 +258,13 @@ def test_production_requires_durable_database_after_authentication(monkeypatch):
     response = client.get("/", auth=("admin", "a-strong-test-password-123"))
     assert response.status_code == 503
     assert "DATABASE_URL" in response.text
+
+
+def test_production_rejects_short_dashboard_password(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("DASHBOARD_PASSWORD", "too-short")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://unused:unused@example.invalid/db")
+    client = TestClient(web.app)
+    response = client.get("/", auth=("admin", "too-short"))
+    assert response.status_code == 503
+    assert "16 characters" in response.text
