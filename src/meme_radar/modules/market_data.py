@@ -5,9 +5,9 @@ Provider-specific adapters implement MarketDataProvider separately.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from collections.abc import Iterable
 from typing import Any, Protocol
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
