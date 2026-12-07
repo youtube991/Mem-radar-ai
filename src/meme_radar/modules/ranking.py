@@ -6,7 +6,6 @@ from typing import Any
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
 
-
 REQUIRED = (
     "chain", "address", "price_usd", "liquidity_usd", "volume_24h_usd",
     "buys_1h", "sells_1h", "age_minutes", "security_risk_score", "quote_age_seconds",
