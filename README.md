@@ -21,7 +21,7 @@ Meme Radar AI is a mobile-first, read-only meme-token discovery and research das
 - GeckoTerminal public new-pool API: Solana, BNB Chain, Base and Ethereum adapters.
 - Jupiter Token API recent-token endpoint for Solana.
 - Four.meme public token-list endpoint (schema and live access still require production verification).
-- Pump.fun: an optional read-only Solana JSON-RPC adapter scans a small recent transaction window and decodes the official on-chain `CreateEvent` using the current public IDL. Configure `SOLANA_RPC_URL` server-side. The default public RPC is shared/rate-limited; this polling adapter is not a continuous launch stream and may miss launches between scans. A dedicated WebSocket/indexer is still needed for reliable near-real-time coverage. Pump.fun's official Developer API is free for approved organisations but currently documents social/profile/feed/leaderboard/position data rather than a token-launch stream.
+- Pump.fun: two read-only paths are implemented. The bounded JSON-RPC polling adapter is a fallback; the optional continuous `logsSubscribe` WebSocket collector follows the Pump program and decodes both `Program data` logs and Anchor self-CPI `CreateEvent` instructions. It deduplicates transaction signatures, reconnects after transient disconnects, and stores launch events in local SQLite. Enable it with `PUMPFUN_STREAM_ENABLED=true`; optionally set `SOLANA_RPC_URL` and `SOLANA_WS_URL`. The free public RPC is shared/rate-limited and has no production SLA. The collector runs inside the web process, so it is only active while that process is alive. The SQLite file is local/ephemeral on free hosting and does not synchronize across separate services. Use durable shared storage and a dedicated stream provider for production-grade continuous coverage.
 
 Public endpoints have rate limits and schemas can change. Provider calls are isolated; a failed source does not stop other sources. Missing security evidence is not interpreted as safety and blocks ranking.
 
@@ -36,12 +36,14 @@ Optional AI explanations use an OpenAI-compatible Chat Completions endpoint. Con
 
 Set `DASHBOARD_PASSWORD` in the server environment before exposing the app publicly. HTTP Basic authentication protects the dashboard and scan endpoint when this variable is configured. Do not paste this secret into chat or commit it to the repository.
 
+To enable the in-process Pump.fun WebSocket collector, set `PUMPFUN_STREAM_ENABLED=true`. The default WebSocket endpoint is derived from `SOLANA_RPC_URL` (or the free public Solana RPC); `SOLANA_WS_URL` can override it. Launch observations are stored at `PUMPFUN_LAUNCH_DB_PATH` (default `data/pumpfun_launches.sqlite3`). This collector is tied to the web process lifecycle and is not a guaranteed always-on service on free hosting. The scanner reads stored launch events on each scan. It samples at most three Solana tokens per scan for mint-authority and holder concentration evidence to limit shared public RPC usage. Honeypot, sell simulation, and LP-lock status remain unknown unless a separate trusted source supplies evidence.
+
 ## Validation
 Each module has deterministic offline tests. CI runs Ruff and pytest. A passing offline suite does not prove live provider availability or a successful production deployment.
 
 ## Production work still required
 - Validate all providers against live responses and adjust rate limits.
-- Add chain-specific contract simulation, honeypot and LP-lock evidence.
+- Add independent sellability/honeypot simulation and LP-lock evidence providers; current Solana checks cover mint/freeze authorities and sampled top-holder concentration only.
 - Configure the optional server-side AI model provider and secret if AI explanations are desired.
 - Connect durable production storage for recommendation snapshots and scheduled price checkpoints. SQLite on a free Render web service is ephemeral: download the CSV backup regularly; it is not a substitute for durable storage.
 - Add authentication, operational monitoring and deployment.
