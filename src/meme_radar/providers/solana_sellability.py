@@ -8,7 +8,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 from math import isfinite
-from typing import Any
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
 from meme_radar.providers.http import get_json
