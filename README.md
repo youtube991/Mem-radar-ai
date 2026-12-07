@@ -51,3 +51,5 @@ Each module has deterministic offline tests. CI runs Ruff and pytest. A passing 
 - Configure the optional server-side AI model provider and secret if AI explanations are desired.
 - Connect durable production storage for recommendation snapshots and scheduled price checkpoints. SQLite on a free Render web service is ephemeral: download the CSV backup regularly; it is not a substitute for durable storage.
 - Add authentication, operational monitoring and deployment.
+
+- Scan provider health includes request latency and last-success timestamps. Duplicate market quotes are merged by the newest valid timestamp; missing or future quote timestamps are treated as stale rather than fresh.
