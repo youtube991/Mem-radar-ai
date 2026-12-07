@@ -83,7 +83,11 @@ def _record_scan_recommendations(result: dict) -> None:
         symbol = item.get("symbol") or item.get("name") or "UNKNOWN"
         if not isinstance(price, (int, float)) or price <= 0 or not chain or not address:
             continue
-        sources = item.get("sources") or [item.get("source") or "unknown"]
+        sources = (
+            [item["market_data_source"]]
+            if item.get("market_data_source")
+            else item.get("sources") or [item.get("source") or "unknown"]
+        )
         store.record_recommendation_if_new(RecommendationSnapshot(
             chain=str(chain), token_address=str(address), symbol=str(symbol),
             recommended_price_usd=float(price), price_band_low_usd=float(price),
@@ -92,7 +96,8 @@ def _record_scan_recommendations(result: dict) -> None:
             risk_level=item.get("risk_level") or item.get("security_verdict"),
             analysis_snapshot={key: item.get(key) for key in (
                 "name", "liquidity_usd", "volume_24h_usd", "age_minutes",
-                "security_verdict", "security_evidence_coverage", "sources"
+                "security_verdict", "security_evidence_coverage", "sources",
+                "market_data_source", "market_data_observed_at",
             )},
         ))
 
@@ -102,7 +107,11 @@ def _record_scan_recommendations(result: dict) -> None:
         chain, address = item.get("chain"), item.get("address")
         if not isinstance(price, (int, float)) or price <= 0 or not chain or not address:
             continue
-        sources = item.get("sources") or [item.get("source") or "unknown"]
+        sources = (
+            [item["market_data_source"]]
+            if item.get("market_data_source")
+            else item.get("sources") or [item.get("source") or "unknown"]
+        )
         store.record_due_observation(
             chain=str(chain),
             token_address=str(address),
