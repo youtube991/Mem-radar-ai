@@ -288,3 +288,22 @@ class PerformanceStore:
                 item["change_pct"] = None
             result.append(item)
         return result
+
+
+    def record_recommendation_if_new(
+        self, snapshot: RecommendationSnapshot, cooldown_days: int = 30
+    ) -> tuple[str, bool]:
+        """Avoid duplicate recommendation rows for the same token during cooldown."""
+        snapshot.validate()
+        cutoff = snapshot.recommended_at.astimezone(UTC).timestamp() - cooldown_days * 86400
+        with self._connect() as conn:
+            rows = conn.execute("""
+                SELECT recommendation_id, recommended_at FROM recommendations
+                WHERE lower(chain) = lower(?) AND lower(token_address) = lower(?)
+                ORDER BY recommended_at DESC LIMIT 1
+            """, (snapshot.chain, snapshot.token_address)).fetchone()
+            if rows is not None:
+                previous = datetime.fromisoformat(rows["recommended_at"]).astimezone(UTC).timestamp()
+                if previous >= cutoff:
+                    return rows["recommendation_id"], False
+        return self.record_recommendation(snapshot), True
