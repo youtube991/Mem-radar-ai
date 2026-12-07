@@ -53,3 +53,5 @@ Each module has deterministic offline tests. CI runs Ruff and pytest. A passing 
 - Add authentication, operational monitoring and deployment.
 
 - Scan provider health includes request latency and last-success timestamps. Duplicate market quotes are merged by the newest valid timestamp; missing or future quote timestamps are treated as stale rather than fresh.
+
+- Optional OpenAI-compatible AI explanations use `AI_API_KEY`, `AI_MODEL`, and optional `AI_BASE_URL`. AI only explains the deterministic ranking; it cannot alter scores or issue trade instructions. No API key is committed.
