@@ -90,6 +90,8 @@ def _security_snapshot(token: dict[str, Any]) -> dict[str, Any]:
         "top_holder_pct": evidence.get("top_holder_pct", audit.get("topHoldersPercentage")),
         "deployer_pct": evidence.get("deployer_pct"),
         "sell_tax_pct": evidence.get("sell_tax_pct"),
+        "chain": str(token.get("chain") or "").lower(),
+        "solana_mint_inspection_completed": token.get("solana_mint_inspection_completed"),
         "token_program": token.get("token_program"),
         "token_2022_extensions_reviewed": token.get("token_2022_extensions_reviewed"),
         "sell_simulation_success": evidence.get("sell_simulation_success"),
@@ -234,6 +236,15 @@ def scan_once(
                 }
                 warnings.append(f"{name}: provider unavailable")
 
+    # Every Solana candidate must have a successful mint-owner/extension inspection
+    # before it can pass the security gate. A failed or skipped RPC lookup stays false.
+    all_solana_records = [
+        record for record in records.values()
+        if str(record.get("chain", "")).lower() == "solana" and record.get("address")
+    ]
+    for record in all_solana_records:
+        record["solana_mint_inspection_completed"] = False
+
     # Enrich a bounded number of Solana candidates with on-chain mint and holder evidence.
     # Public RPC is shared/rate-limited, so keep concurrency and request count conservative.
     solana_records = sorted(
@@ -264,6 +275,7 @@ def scan_once(
                 result = future.result()
                 if result.ok and result.items:
                     record.update(result.items[0])
+                    record["solana_mint_inspection_completed"] = True
                     warnings.extend(result.warnings)
                     risk_ok += 1
                 else:
