@@ -26,7 +26,7 @@ def _age_minutes(value: Any, now: datetime) -> float | None:
     if not isinstance(value, str) or not value:
         return None
     try:
-        created = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        created = datetime.fromisoformat(value)
     except ValueError:
         return None
     if created.tzinfo is None:
@@ -62,7 +62,7 @@ def _build_candidate(record: dict[str, Any], now: datetime) -> dict[str, Any]:
     quote_age = 0.0
     if isinstance(observed, str):
         try:
-            observed_dt = datetime.fromisoformat(observed.replace("Z", "+00:00"))
+            observed_dt = datetime.fromisoformat(observed)
             if observed_dt.tzinfo is not None:
                 quote_age = max(0.0, (now - observed_dt).total_seconds())
         except ValueError:
