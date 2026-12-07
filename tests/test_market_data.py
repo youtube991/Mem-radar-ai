@@ -74,3 +74,13 @@ def test_provider_failure_does_not_hide_healthy_quotes():
     result = collect_quotes([failed, healthy], "solana", ["TokenABC"], now=NOW)
     assert len(result.items) == 1
     assert len(result.errors) == 1
+
+
+def test_rejects_boolean_and_non_finite_quote_metrics():
+    for value in (True, float("nan"), float("inf")):
+        try:
+            normalize_quote(quote(price_usd=value), "fixture", now=NOW)
+        except (TypeError, ValueError):
+            pass
+        else:
+            raise AssertionError("non-finite or boolean price accepted")
