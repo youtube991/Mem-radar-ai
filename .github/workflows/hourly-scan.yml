@@ -50,8 +50,8 @@ jobs:
               result = json.load(handle)
           print(
               "Meme Radar scan completed:",
-              f"discovered={result.get('discovered_count', 0)}",
-              f"qualified={result.get('qualified_count', 0)}",
+              f"watchlist={len(result.get('watchlist', []))}",
+              f"top_candidates={len(result.get('top_candidates', []))}",
               f"trading_enabled={result.get('trading_enabled', False)}",
           )
           PY
