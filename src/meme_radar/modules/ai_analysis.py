@@ -9,7 +9,7 @@ from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
 ALLOWED_EVIDENCE = {
     "chain", "address", "symbol", "name", "price_usd", "liquidity_usd",
     "volume_24h_usd", "buys_1h", "sells_1h", "age_minutes",
-    "security_risk_score", "security_verdict", "security_findings",
+    "security_risk_score", "security_verdict", "sell_tax_pct", "security_findings",
     "security_evidence_coverage", "critical_security_passed",
     "missing_critical_checks", "failed_critical_checks",
     "holder_risk_score", "holder_verdict", "holder_findings",
