@@ -160,3 +160,44 @@ def test_simulation_success_without_confirmed_token_balance_decrease_does_not_pa
     }).items[0]
     assert item["critical_security_passed"] is False
     assert "sell_enabled" in item["missing_critical_checks"]
+
+
+def test_solana_mint_inspection_is_a_required_critical_check():
+    base = {
+        "chain": "solana",
+        "honeypot": False,
+        "sell_enabled": True,
+        "mint_authority_present": False,
+        "freeze_authority_present": False,
+        "lp_locked": True,
+        "top_holder_pct": 2,
+        "deployer_pct": 1,
+        "sell_tax_pct": 0,
+    }
+    missing = analyze_security(base).items[0]
+    assert missing["critical_security_passed"] is False
+    assert "solana_mint_inspection_completed" in missing["missing_critical_checks"]
+
+    inspected = analyze_security({
+        **base,
+        "solana_mint_inspection_completed": True,
+    }).items[0]
+    assert inspected["critical_security_passed"] is True
+    assert inspected["total_checks"] == 9
+
+
+def test_failed_solana_mint_inspection_blocks_even_when_other_checks_pass():
+    item = analyze_security({
+        "chain": "solana",
+        "solana_mint_inspection_completed": False,
+        "honeypot": False,
+        "sell_enabled": True,
+        "mint_authority_present": False,
+        "freeze_authority_present": False,
+        "lp_locked": True,
+        "top_holder_pct": 2,
+        "deployer_pct": 1,
+        "sell_tax_pct": 0,
+    }).items[0]
+    assert item["critical_security_passed"] is False
+    assert "solana_mint_inspection_completed" in item["failed_critical_checks"]
