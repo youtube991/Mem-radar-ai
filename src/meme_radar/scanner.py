@@ -322,8 +322,8 @@ def scan_once(
         }
     else:
         provider_status["goplus_solana"] = {
-            "ok": False, "count": 0, "errors": [], "attempted": 0,
-            "configured": False,
+            "ok": True, "count": 0, "errors": [], "attempted": 0,
+            "configured": False, "status": "disabled",
             "scope": "GOPLUS_ACCESS_TOKEN required; no request sent",
         }
 
