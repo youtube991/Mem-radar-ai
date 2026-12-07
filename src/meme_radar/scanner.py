@@ -95,6 +95,7 @@ def _security_snapshot(token: dict[str, Any]) -> dict[str, Any]:
         "token_program": token.get("token_program"),
         "token_2022_extensions_reviewed": token.get("token_2022_extensions_reviewed"),
         "sell_simulation_success": evidence.get("sell_simulation_success"),
+        "evm_contract_flags": evidence.get("evm_contract_flags"),
     }
 
 
