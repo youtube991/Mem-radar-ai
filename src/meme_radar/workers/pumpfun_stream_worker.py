@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+from datetime import UTC, datetime
 from urllib.parse import urlparse, urlunparse
 
 from meme_radar.providers.pumpfun_stream import stream_pumpfun_creations
@@ -29,6 +30,13 @@ async def run_collector(stop_event: asyncio.Event) -> None:
     rpc_url = os.getenv("SOLANA_RPC_URL", "https://api.mainnet-beta.solana.com")
 
     def save_event(event: dict) -> None:
+        event["observed_at"] = datetime.now(UTC).isoformat()
+        timestamp = event.get("created_timestamp")
+        if isinstance(timestamp, int):
+            try:
+                event["pool_created_at"] = datetime.fromtimestamp(timestamp, UTC).isoformat()
+            except (OverflowError, OSError, ValueError):
+                event["pool_created_at"] = None
         if store.record(event):
             logger.info("Observed Pump.fun launch %s (%s)", event.get("symbol"), event.get("address"))
 
