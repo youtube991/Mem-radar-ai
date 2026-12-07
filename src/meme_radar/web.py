@@ -121,7 +121,19 @@ def home(_authenticated: bool = Depends(require_dashboard_password)) -> str:
 
 @app.get("/api/health")
 def health() -> dict:
-    return {"status": "ok", "mode": "read_only", "trading_enabled": False, "pumpfun_stream_enabled": os.getenv("PUMPFUN_STREAM_ENABLED", "false").lower() == "true"}
+    return {
+        "status": "ok",
+        "mode": "read_only",
+        "trading_enabled": False,
+        "capabilities": {
+            "pumpfun_stream_enabled": os.getenv("PUMPFUN_STREAM_ENABLED", "false").lower() == "true",
+            "goplus_configured": bool(os.getenv("GOPLUS_ACCESS_TOKEN")),
+            "ai_configured": bool(os.getenv("AI_API_KEY") and os.getenv("AI_MODEL")),
+            "dashboard_auth_configured": bool(os.getenv("DASHBOARD_PASSWORD")),
+        },
+        "storage": "local_sqlite; durability depends on host filesystem",
+        "scan_cache_seconds": CACHE_SECONDS,
+    }
 
 
 @app.get("/api/scan")
