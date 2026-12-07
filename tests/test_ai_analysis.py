@@ -100,14 +100,14 @@ def test_ai_evidence_is_bounded_and_non_json_values_are_discarded():
         "name": "N" * 1000,
         "security_findings": ["F" * 1000] * 50,
         "unapproved_secret": "must-not-leak",
-        "not_json": object(),
+        "token_2022_extension_report": {"opaque": object()},
     }, model)
     assert result.ok
     assert len(seen["evidence"]["name"]) == 500
     assert len(seen["evidence"]["security_findings"]) == 20
     assert len(seen["evidence"]["security_findings"][0]) == 500
     assert "unapproved_secret" not in seen["evidence"]
-    assert seen["evidence"]["not_json"] is None
+    assert seen["evidence"]["token_2022_extension_report"]["opaque"] is None
 
 
 def test_ai_rejects_non_string_or_oversized_token_identity():
