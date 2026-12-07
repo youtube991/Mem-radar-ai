@@ -11,6 +11,7 @@ from meme_radar.modules.security import analyze_security
 from meme_radar.providers.fourmeme import fetch_token_page
 from meme_radar.providers.geckoterminal import fetch_new_pools
 from meme_radar.providers.jupiter import fetch_recent_tokens
+from meme_radar.providers.ai import create_ai_analyzer
 
 
 def _number(value: Any) -> float | None:
@@ -135,6 +136,33 @@ def scan_once(
     ranked_result = rank_candidates(watchlist, limit=5)
     ranked = list(ranked_result.items)
     warnings.extend(ranked_result.warnings)
+
+    # Optional AI explanations are disabled until the operator configures credentials.
+    # This never changes ranking and never creates trade instructions.
+    ai_analyzer = create_ai_analyzer()
+    if ai_analyzer is None:
+        provider_status["ai_model"] = {
+            "ok": False, "count": 0, "errors": ["AI_API_KEY and AI_MODEL are not configured"],
+            "configured": False,
+        }
+    else:
+        ai_ok = 0
+        ai_errors = 0
+        enriched = []
+        for candidate in ranked:
+            try:
+                explanation = ai_analyzer(candidate)
+                enriched.append({**candidate, "ai_analysis": explanation})
+                ai_ok += 1
+            except Exception:  # noqa: BLE001 - model failures must not hide scan results
+                enriched.append({**candidate, "ai_analysis": None})
+                ai_errors += 1
+        ranked = enriched
+        provider_status["ai_model"] = {
+            "ok": ai_errors == 0, "count": ai_ok,
+            "errors": ["One or more AI explanations failed"] if ai_errors else [],
+            "configured": True,
+        }
     watchlist.sort(key=lambda item: (item.get("age_minutes") is None, item.get("age_minutes") or 0))
     return {
         "scanned_at": now.isoformat(),
