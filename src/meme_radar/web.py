@@ -71,6 +71,8 @@ def require_dashboard_password(credentials: Annotated[HTTPBasicCredentials | Non
 
 
 _scan_lock = Lock()
+_performance_store_lock = Lock()
+_performance_stores: dict[str, PerformanceStore] = {}
 _cached_scan: dict | None = None
 _cached_at = 0.0
 CACHE_SECONDS = 60
@@ -80,10 +82,19 @@ PAGE = Path(__file__).parent / "static" / "index.html"
 def _performance_store() -> PerformanceStore:
     database_url = os.getenv("DATABASE_URL")
     if database_url:
-        return PostgresPerformanceStore(database_url)
-    # SQLite is convenient locally but ephemeral on most free web hosts.
-    path = os.getenv("PERFORMANCE_DB_PATH", "data/performance.sqlite3")
-    return PerformanceStore(path)
+        key = f"postgres:{database_url}"
+    else:
+        path = os.getenv("PERFORMANCE_DB_PATH", "data/performance.sqlite3")
+        key = f"sqlite:{Path(path).resolve()}"
+    with _performance_store_lock:
+        store = _performance_stores.get(key)
+        if store is None:
+            if database_url:
+                store = PostgresPerformanceStore(database_url)
+            else:
+                store = PerformanceStore(path)
+            _performance_stores[key] = store
+        return store
 
 
 def _record_scan_recommendations(result: dict) -> None:
