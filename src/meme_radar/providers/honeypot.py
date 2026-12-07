@@ -42,14 +42,16 @@ def fetch_honeypot_check(
     if not isinstance(address, str) or len(address) != 42 or not address.startswith("0x"):
         raise ValueError("token address must be a 20-byte EVM address")
     try:
-        int(address[2:], 16)
+        if not all(char in "0123456789abcdefABCDEF" for char in address[2:]):
+            raise ValueError
     except ValueError as exc:
         raise ValueError("token address must be hexadecimal") from exc
     if pair is not None:
         if not isinstance(pair, str) or len(pair) != 42 or not pair.startswith("0x"):
             raise ValueError("pair address must be a 20-byte EVM address")
         try:
-            int(pair[2:], 16)
+            if not all(char in "0123456789abcdefABCDEF" for char in pair[2:]):
+                raise ValueError
         except ValueError as exc:
             raise ValueError("pair address must be hexadecimal") from exc
 
