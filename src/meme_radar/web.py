@@ -245,8 +245,19 @@ def home(_authenticated: bool = Depends(require_dashboard_password)) -> str:
 
 @app.get("/api/health")
 def health() -> dict:
+    production = os.getenv("APP_ENV", "development").lower() == "production"
+    password = os.getenv("DASHBOARD_PASSWORD") or ""
+    database_configured = bool(os.getenv("DATABASE_URL"))
+    readiness_warnings = []
+    if production and len(password) < 16:
+        readiness_warnings.append("A dashboard password of at least 16 characters is required")
+    if production and not database_configured:
+        readiness_warnings.append("DATABASE_URL is required for durable production history")
+    production_ready = not production or not readiness_warnings
     return {
-        "status": "ok",
+        "status": "ok" if production_ready else "degraded",
+        "ready": production_ready,
+        "readiness_warnings": readiness_warnings,
         "mode": "read_only",
         "trading_enabled": False,
         "pumpfun_stream_enabled": os.getenv("PUMPFUN_STREAM_ENABLED", "false").lower() == "true",
@@ -254,9 +265,10 @@ def health() -> dict:
             "pumpfun_stream_enabled": os.getenv("PUMPFUN_STREAM_ENABLED", "false").lower() == "true",
             "goplus_configured": bool(os.getenv("GOPLUS_ACCESS_TOKEN")),
             "ai_configured": bool(os.getenv("AI_API_KEY") and os.getenv("AI_MODEL")),
-            "dashboard_auth_configured": bool(os.getenv("DASHBOARD_PASSWORD")),
+            "dashboard_auth_configured": len(password) >= 16 if production else bool(password),
+            "database_configured": database_configured,
         },
-        "storage": "postgres" if os.getenv("DATABASE_URL") else "local_sqlite; durability depends on host filesystem",
+        "storage": "postgres" if database_configured else "local_sqlite; durability depends on host filesystem",
         "scan_cache_seconds": CACHE_SECONDS,
     }
 
