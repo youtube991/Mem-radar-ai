@@ -69,10 +69,12 @@ def _age_minutes(value: Any, now: datetime) -> float | None:
 
 
 def _security_snapshot(token: dict[str, Any]) -> dict[str, Any]:
-    audit = token.get("audit") or {}
+    audit_value = token.get("audit")
+    audit = audit_value if isinstance(audit_value, dict) else {}
+    evidence_value = token.get("security_evidence")
+    evidence = evidence_value if isinstance(evidence_value, dict) else {}
     mint_disabled = audit.get("mintAuthorityDisabled")
     freeze_disabled = audit.get("freezeAuthorityDisabled")
-    evidence = token.get("security_evidence") or {}
     return {
         "honeypot": evidence.get("honeypot"),
         "sell_enabled": evidence.get("sell_enabled"),
@@ -95,9 +97,12 @@ def _security_snapshot(token: dict[str, Any]) -> dict[str, Any]:
 
 
 def _build_candidate(record: dict[str, Any], now: datetime) -> dict[str, Any]:
-    tx = record.get("transactions_1h") or {}
-    stats = record.get("stats_1h") or {}
-    first_pool = record.get("first_pool") or {}
+    tx_value = record.get("transactions_1h")
+    stats_value = record.get("stats_1h")
+    first_pool_value = record.get("first_pool")
+    tx = tx_value if isinstance(tx_value, dict) else {}
+    stats = stats_value if isinstance(stats_value, dict) else {}
+    first_pool = first_pool_value if isinstance(first_pool_value, dict) else {}
     created_at = record.get("pool_created_at") or first_pool.get("createdAt") or first_pool.get("created_at")
     buys = tx.get("buys", stats.get("numBuys"))
     sells = tx.get("sells", stats.get("numSells"))
@@ -116,7 +121,7 @@ def _build_candidate(record: dict[str, Any], now: datetime) -> dict[str, Any]:
         "buys_1h": _number(buys),
         "sells_1h": _number(sells),
         "age_minutes": _age_minutes(created_at, now),
-        "security_risk_score": security.get("risk_score") if security.get("risk_score") is not None else 0,
+        "security_risk_score": security.get("risk_score"),
         "security_verdict": security["verdict"],
         "security_evidence_coverage": security["evidence_coverage"],
         "critical_security_passed": security["critical_security_passed"],
