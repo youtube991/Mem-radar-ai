@@ -53,7 +53,7 @@ def score_candidate(candidate: dict[str, Any]) -> dict[str, Any]:
         exclusions.append("market_quote_older_than_5_minutes")
     if risk >= 70:
         exclusions.append("security_risk_score_at_least_70")
-    if candidate.get("security_verdict") in {"critical_risk", "high_risk"}:
+    if candidate.get("security_verdict") in {"critical_risk", "high_risk", "insufficient_data"}:
         exclusions.append("security_verdict_blocks_candidate")
 
     if exclusions:
