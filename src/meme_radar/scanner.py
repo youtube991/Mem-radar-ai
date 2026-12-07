@@ -106,7 +106,8 @@ def _build_candidate(record: dict[str, Any], now: datetime) -> dict[str, Any]:
     created_at = record.get("pool_created_at") or first_pool.get("createdAt") or first_pool.get("created_at")
     buys = tx.get("buys", stats.get("numBuys"))
     sells = tx.get("sells", stats.get("numSells"))
-    security = analyze_security(_security_snapshot(record)).items[0]
+    security_evidence = _security_snapshot(record)
+    security = analyze_security(security_evidence).items[0]
     observed_dt = _aware_datetime(record.get("market_data_observed_at"))
     quote_age = 999_999.0
     if observed_dt is not None:
@@ -122,6 +123,7 @@ def _build_candidate(record: dict[str, Any], now: datetime) -> dict[str, Any]:
         "sells_1h": _number(sells),
         "age_minutes": _age_minutes(created_at, now),
         "security_risk_score": security.get("risk_score"),
+        "sell_tax_pct": _number(security_evidence.get("sell_tax_pct")),
         "security_verdict": security["verdict"],
         "security_evidence_coverage": security["evidence_coverage"],
         "critical_security_passed": security["critical_security_passed"],
