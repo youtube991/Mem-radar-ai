@@ -1,7 +1,7 @@
 """Jupiter Solana recent-token adapter (read-only)."""
 
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
 from meme_radar.providers.http import get_json
@@ -13,7 +13,7 @@ def fetch_recent_tokens(transport: Callable[..., object] = get_json) -> ModuleRe
     payload = transport(f"{BASE_URL}/recent")
     if not isinstance(payload, list):
         raise ValueError("unexpected Jupiter recent-token response")
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     candidates = []
     for token in payload:
         if not isinstance(token, dict) or not token.get("id"):
