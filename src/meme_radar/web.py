@@ -1,5 +1,7 @@
 """Mobile-first, read-only Meme Radar AI web application."""
 
+import csv
+import io
 import os
 from pathlib import Path
 from secrets import compare_digest
@@ -8,9 +10,10 @@ from time import monotonic
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, status
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
+from meme_radar.modules.performance import PerformanceStore, RecommendationSnapshot
 from meme_radar.scanner import scan_once
 
 app = FastAPI(title="Meme Radar AI", docs_url=None, redoc_url=None)
@@ -28,11 +31,59 @@ def require_dashboard_password(credentials: Annotated[HTTPBasicCredentials | Non
             headers={"WWW-Authenticate": "Basic"},
         )
     return True
+
+
 _scan_lock = Lock()
 _cached_scan: dict | None = None
 _cached_at = 0.0
 CACHE_SECONDS = 60
 PAGE = Path(__file__).parent / "static" / "index.html"
+
+
+def _performance_store() -> PerformanceStore:
+    # On Render Free this path is ephemeral; users can export a CSV backup.
+    path = os.getenv("PERFORMANCE_DB_PATH", "data/performance.sqlite3")
+    return PerformanceStore(path)
+
+
+def _record_scan_recommendations(result: dict) -> None:
+    store = _performance_store()
+    for item in result.get("top_candidates", []):
+        price = item.get("price_usd")
+        address = item.get("address")
+        chain = item.get("chain")
+        symbol = item.get("symbol") or item.get("name") or "UNKNOWN"
+        if not isinstance(price, (int, float)) or price <= 0 or not chain or not address:
+            continue
+        sources = item.get("sources") or [item.get("source") or "unknown"]
+        store.record_recommendation_if_new(RecommendationSnapshot(
+            chain=str(chain), token_address=str(address), symbol=str(symbol),
+            recommended_price_usd=float(price), price_band_low_usd=float(price),
+            price_band_high_usd=float(price), price_source=", ".join(map(str, sources)),
+            pool_address=item.get("pool_address"), score=item.get("score"),
+            risk_level=item.get("risk_level") or item.get("security_verdict"),
+            analysis_snapshot={key: item.get(key) for key in (
+                "name", "liquidity_usd", "volume_24h_usd", "age_minutes",
+                "security_verdict", "security_evidence_coverage", "sources"
+            )},
+        ))
+
+    # Checkpoint observations are appended against the original recommendation.
+    for item in result.get("watchlist", []):
+        price = item.get("price_usd")
+        chain, address = item.get("chain"), item.get("address")
+        if not isinstance(price, (int, float)) or price <= 0 or not chain or not address:
+            continue
+        sources = item.get("sources") or [item.get("source") or "unknown"]
+        store.record_due_observation(
+            chain=str(chain),
+            token_address=str(address),
+            price_usd=float(price),
+            price_source=", ".join(map(str, sources)),
+            liquidity_usd=item.get("liquidity_usd"),
+            volume_24h_usd=item.get("volume_24h_usd"),
+            market_cap_usd=item.get("market_cap_usd"),
+        )
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -58,6 +109,12 @@ def scan(_authenticated: bool = Depends(require_dashboard_password)) -> dict:
         if _cached_scan is not None and now - _cached_at < CACHE_SECONDS:
             return _cached_scan
         _cached_scan = scan_once()
+        try:
+            _record_scan_recommendations(_cached_scan)
+        except Exception:  # noqa: BLE001 - history storage must not hide market scan results
+            _cached_scan.setdefault("warnings", []).append(
+                "Recommendation history could not be saved; export/restore storage status must be checked"
+            )
         _cached_at = monotonic()
         return _cached_scan
     except Exception as exc:
@@ -70,3 +127,49 @@ def run() -> None:
     import uvicorn
 
     uvicorn.run("meme_radar.web:app", host="0.0.0.0", port=8000)
+
+
+@app.get("/api/recommendations")
+def recommendations(_authenticated: bool = Depends(require_dashboard_password)) -> dict:
+    """Return immutable scan recommendation snapshots newest first."""
+    items = _performance_store().list_recommendations(limit=250)
+    return {"count": len(items), "items": items, "storage": "local_sqlite_exportable"}
+
+
+@app.get("/api/recommendations/export.csv")
+def export_recommendations(_authenticated: bool = Depends(require_dashboard_password)) -> Response:
+    """Download a portable CSV backup before a free instance is restarted."""
+    items = _performance_store().list_recommendations(limit=1000)
+    output = io.StringIO(newline="")
+    fields = ["recommendation_id", "chain", "token_address", "symbol", "recommended_at",
+              "recommended_price_usd", "price_band_low_usd", "price_band_high_usd",
+              "price_source", "score", "risk_level"]
+    writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(items)
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="meme-radar-recommendations.csv"'},
+    )
+
+
+
+@app.get("/api/performance")
+def performance(_authenticated: bool = Depends(require_dashboard_password)) -> dict:
+    """Return recommendation performance against recorded elapsed checkpoints."""
+    store = _performance_store()
+    items = store.list_performance(limit=250)
+    summary = store.performance_summary()
+    observed = [item for item in items if item["change_pct"] is not None]
+    winners = [item for item in observed if item["change_pct"] > 0]
+    losers = [item for item in observed if item["change_pct"] < 0]
+    return {
+        **summary,
+        "count": len(items),
+        "observed_count": summary["sample_size"],
+        "winner_count": len(winners),
+        "loser_count": len(losers),
+        "items": items,
+        "note": "Returns exclude fees, slippage, liquidity and sellability. Drawdown uses recorded price observations only.",
+    }
