@@ -168,11 +168,14 @@ class PerformanceStore:
 
         base = float(recommendation["recommended_price_usd"])
         history = []
+        recommended_at = datetime.fromisoformat(recommendation["recommended_at"]).astimezone(UTC)
         for row in observations:
             price = float(row["price_usd"])
+            observed_at = datetime.fromisoformat(row["observed_at"]).astimezone(UTC)
             history.append({
                 "observation_id": row["observation_id"],
                 "observed_at": row["observed_at"],
+                "elapsed_seconds": max(0.0, (observed_at - recommended_at).total_seconds()),
                 "checkpoint": row["checkpoint"],
                 "price_usd": price,
                 "price_source": row["price_source"],
@@ -354,8 +357,12 @@ class PerformanceStore:
                 item["change_pct"] = (
                     float(item["latest_price_usd"]) / float(item["recommended_price_usd"]) - 1
                 ) * 100
+                recommended_at = datetime.fromisoformat(item["recommended_at"]).astimezone(UTC)
+                observed_at = datetime.fromisoformat(item["observed_at"]).astimezone(UTC)
+                item["elapsed_seconds"] = max(0.0, (observed_at - recommended_at).total_seconds())
             else:
                 item["change_pct"] = None
+                item["elapsed_seconds"] = None
             result.append(item)
         return result
 
