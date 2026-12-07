@@ -131,3 +131,15 @@ def test_optional_pumpfun_collector_starts_and_stops_with_web_app(monkeypatch):
     with TestClient(web.app) as client:
         assert client.get("/api/health").json()["pumpfun_stream_enabled"] is True
         assert started.wait(timeout=2)
+
+
+def test_health_reports_configured_capabilities_without_exposing_secrets(monkeypatch):
+    monkeypatch.setenv("GOPLUS_ACCESS_TOKEN", "test-secret")
+    monkeypatch.setenv("AI_API_KEY", "test-secret")
+    monkeypatch.setenv("AI_MODEL", "test-model")
+    monkeypatch.setenv("DASHBOARD_PASSWORD", "test-secret")
+    payload = TestClient(web.app).get("/api/health").json()
+    assert payload["capabilities"]["goplus_configured"] is True
+    assert payload["capabilities"]["ai_configured"] is True
+    assert payload["capabilities"]["dashboard_auth_configured"] is True
+    assert "test-secret" not in str(payload)
