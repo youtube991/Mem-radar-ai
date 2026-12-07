@@ -70,7 +70,21 @@ def analyze_security(
     honeypot = evidence.get("honeypot")
     if honeypot is not None and type(honeypot) is not bool:
         raise ValueError("honeypot must be true, false, or null")
-    add("honeypot", honeypot, 100, honeypot is True, "Sell simulation indicates honeypot" if honeypot else "No honeypot flag in supplied simulation")
+    sell_simulation_success = evidence.get("sell_simulation_success")
+    if sell_simulation_success is not None and type(sell_simulation_success) is not bool:
+        raise ValueError("sell_simulation_success must be true, false, or null")
+    honeypot_check = honeypot
+    if honeypot is None and sell_simulation_success is True:
+        honeypot_check = False
+    add(
+        "honeypot",
+        honeypot_check,
+        100,
+        honeypot_check is True,
+        "Sell simulation indicates honeypot"
+        if honeypot_check is True
+        else "No honeypot flag or successful sell simulation for the tested route",
+    )
 
     sell_enabled = evidence.get("sell_enabled")
     if sell_enabled is not None and type(sell_enabled) is not bool:
@@ -126,7 +140,7 @@ def analyze_security(
 
     coverage = observed / total
     critical_checks = {
-        "honeypot": honeypot is False,
+        "honeypot": honeypot is False or sell_simulation_success is True,
         "sell_enabled": sell_enabled is True,
         "lp_locked": lp_locked is True,
     }
@@ -172,6 +186,7 @@ def analyze_security(
             "observed_checks": observed,
             "total_checks": total,
             "critical_security_passed": critical_security_passed,
+            "sell_simulation_success": sell_simulation_success,
             "missing_critical_checks": missing_critical_checks,
             "failed_critical_checks": failed_critical_checks,
             "lp_locked_confirmed": lp_locked is True,
