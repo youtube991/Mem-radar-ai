@@ -12,6 +12,7 @@ from meme_radar.providers.ai import create_ai_analyzer
 from meme_radar.providers.fourmeme import fetch_token_page
 from meme_radar.providers.geckoterminal import fetch_new_pools
 from meme_radar.providers.jupiter import fetch_recent_tokens
+from meme_radar.providers.pumpfun_rpc import fetch_recent_creations
 
 
 def _number(value: Any) -> float | None:
@@ -98,6 +99,7 @@ def scan_once(
             "gecko_eth": lambda: fetch_new_pools("eth", limit_per_provider),
             "jupiter": fetch_recent_tokens,
             "fourmeme": lambda: fetch_token_page(page_size=limit_per_provider),
+            "pumpfun_rpc": lambda: fetch_recent_creations(limit=min(limit_per_provider, 5)),
         }
     provider_status: dict[str, dict[str, Any]] = {}
     records: dict[tuple[str, str], dict[str, Any]] = {}

@@ -21,7 +21,7 @@ Meme Radar AI is a mobile-first, read-only meme-token discovery and research das
 - GeckoTerminal public new-pool API: Solana, BNB Chain, Base and Ethereum adapters.
 - Jupiter Token API recent-token endpoint for Solana.
 - Four.meme public token-list endpoint (schema and live access still require production verification).
-- Pump.fun: its currently documented Developer API does not provide a public new-token discovery route. Early bonding-curve coverage requires a separate chain-event/indexer source; the app does not rely on undocumented private endpoints.
+- Pump.fun: an optional read-only Solana JSON-RPC adapter scans a small recent transaction window and decodes the official on-chain `CreateEvent` using the current public IDL. Configure `SOLANA_RPC_URL` server-side. The default public RPC is shared/rate-limited; this polling adapter is not a continuous launch stream and may miss launches between scans. A dedicated WebSocket/indexer is still needed for reliable near-real-time coverage. Pump.fun's official Developer API is free for approved organisations but currently documents social/profile/feed/leaderboard/position data rather than a token-launch stream.
 
 Public endpoints have rate limits and schemas can change. Provider calls are isolated; a failed source does not stop other sources. Missing security evidence is not interpreted as safety and blocks ranking.
 
