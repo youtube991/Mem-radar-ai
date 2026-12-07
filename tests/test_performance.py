@@ -1,4 +1,6 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+
+import sqlite3
 
 import pytest
 
@@ -10,7 +12,7 @@ from meme_radar.modules.performance import (
 
 
 def make_snapshot(**overrides):
-    values = dict(
+    values = {
         chain="solana",
         token_address="TokenAddress123",
         symbol="TEST",
@@ -21,8 +23,8 @@ def make_snapshot(**overrides):
         score=82.5,
         risk_level="high",
         analysis_snapshot={"liquidity_usd": 25000, "holder_concentration_pct": 18},
-        recommended_at=datetime(2026, 12, 1, tzinfo=timezone.utc),
-    )
+        recommended_at=datetime(2026, 12, 1, tzinfo=UTC),
+    }
     values.update(overrides)
     return RecommendationSnapshot(**values)
 
@@ -65,7 +67,7 @@ def test_rejects_invalid_price_band():
 
 def test_observation_requires_existing_recommendation(tmp_path):
     store = PerformanceStore(tmp_path / "performance.sqlite")
-    with pytest.raises(Exception):
+    with pytest.raises(sqlite3.IntegrityError):
         store.record_observation(PriceObservation(
             recommendation_id="missing", price_usd=1.0, price_source="fixture"
         ))
