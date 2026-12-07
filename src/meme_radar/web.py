@@ -125,6 +125,7 @@ def health() -> dict:
         "status": "ok",
         "mode": "read_only",
         "trading_enabled": False,
+        "pumpfun_stream_enabled": os.getenv("PUMPFUN_STREAM_ENABLED", "false").lower() == "true",
         "capabilities": {
             "pumpfun_stream_enabled": os.getenv("PUMPFUN_STREAM_ENABLED", "false").lower() == "true",
             "goplus_configured": bool(os.getenv("GOPLUS_ACCESS_TOKEN")),
