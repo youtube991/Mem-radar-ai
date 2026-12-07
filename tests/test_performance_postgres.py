@@ -1,6 +1,7 @@
 # isort: skip_file
 import pytest
 
+from meme_radar.modules.performance import RecommendationSnapshot
 from meme_radar.modules.performance_postgres import (
     PostgresPerformanceStore,
     _PostgresConnection,
