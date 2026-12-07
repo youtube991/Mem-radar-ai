@@ -27,3 +27,9 @@ A clean result means only that no major flag was detected in supplied evidence. 
 
 ## Safety boundary
 No wallet connection, private-key storage, transaction signing, order execution, transfer, or funds access.
+
+## Market-data integrity
+- Duplicate token market quotes are selected by the newest timezone-aware provider observation timestamp, not by response completion order.
+- Metadata-only responses cannot refresh the timestamp of an older price quote.
+- Missing, malformed, naive, or materially future timestamps are treated as stale; stale market data is excluded from ranking.
+- The dashboard exposes source-provider latency and last check time. This measures the app's request/response time, not the upstream exchange's internal update time.
