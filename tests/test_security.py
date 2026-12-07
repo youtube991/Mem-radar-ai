@@ -56,7 +56,7 @@ def test_unlocked_lp_fails_critical_security_gate():
         "top_holder_pct": 3, "deployer_pct": 1, "sell_tax_pct": 0,
     }).items[0]
     assert item["critical_security_passed"] is False
-    assert item["lp_locked_confirmed"] is False
+    assert item["lp_lock_evidence_passed"] is False
     assert item["verdict"] == "elevated_risk"
 
 
