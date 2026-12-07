@@ -6,7 +6,6 @@ from meme_radar.modules.market_data import (
     normalize_quote,
 )
 
-
 NOW = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
 
 
