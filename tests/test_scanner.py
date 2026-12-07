@@ -1,5 +1,5 @@
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
-from meme_radar.scanner import scan_once
+from meme_radar.scanner import _security_snapshot, scan_once
 
 
 def result(*items):
@@ -49,3 +49,13 @@ def test_scan_rejects_unreasonable_limit():
         assert "limit_per_provider" in str(exc)
     else:
         raise AssertionError("invalid limit should fail")
+
+
+
+def test_scanner_passes_token_2022_extension_review_into_security_analysis():
+    evidence = _security_snapshot({
+        "token_program": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+        "token_2022_extensions_reviewed": False,
+    })
+    assert evidence["token_program"] == "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    assert evidence["token_2022_extensions_reviewed"] is False
