@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,7 @@ class PumpfunLaunchStore:
         self.path = path or os.getenv("PUMPFUN_LAUNCH_DB_PATH", "data/pumpfun_launches.sqlite3")
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS pumpfun_launches (
                     address TEXT PRIMARY KEY,
