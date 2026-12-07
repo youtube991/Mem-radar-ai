@@ -11,7 +11,7 @@ ALLOWED_EVIDENCE = {
     "volume_24h_usd", "buys_1h", "sells_1h", "age_minutes",
     "security_risk_score", "security_verdict", "sell_tax_pct", "security_findings",
     "security_evidence_coverage", "critical_security_passed",
-    "missing_critical_checks", "failed_critical_checks",
+    "missing_critical_checks", "failed_critical_checks", "lp_lock_evidence_passed", "lp_lock_evidence_scope",
     "holder_risk_score", "holder_verdict", "holder_findings",
     "organic_score", "is_verified", "quote_age_seconds", "source",
     "market_data_source", "market_data_observed_at",
