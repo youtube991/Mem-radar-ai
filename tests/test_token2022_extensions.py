@@ -150,3 +150,21 @@ def test_all_known_account_only_extensions_are_not_misread_as_mint_extensions():
     assert len(report["unexpected_account_extensions"]) == len(account_only_types)
     assert report["extensions_reviewed"] is False
     assert report["unknown_extension_types"] == []
+
+
+def test_recognized_but_semantically_undecoded_extensions_are_not_reviewed():
+    report = decode_mint_extensions(
+        _mint_with_extensions(
+            (18, b"\\x00" * 64),  # MetadataPointer
+            (20, b"\\x00" * 64),  # GroupPointer
+            (22, b"\\x00" * 64),  # GroupMemberPointer
+        )
+    )
+    assert report["unknown_extension_types"] == []
+    assert report["unsupported_extensions"] == [
+        "metadata_pointer",
+        "group_pointer",
+        "group_member_pointer",
+    ]
+    assert report["extensions_reviewed"] is False
+    assert "not semantically decoded" in report["parse_warning"]
