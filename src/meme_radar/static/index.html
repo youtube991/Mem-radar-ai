@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1020">
+<title>Meme Radar AI</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121a2e;--line:#26334f;--muted:#9aa9c4;--text:#f4f7ff;--accent:#9b8cff;--good:#55d6a1;--warn:#ffc76a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172447 0,var(--bg) 55%);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1120px;margin:auto;padding:24px 16px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,#9b8cff,#43d5bd);display:grid;place-items:center;color:#07111f;font-weight:900;font-size:20px}
+h1{font-size:23px;margin:0;letter-spacing:-.5px}.sub{color:var(--muted);font-size:13px}
+button{background:var(--accent);border:0;border-radius:12px;padding:12px 18px;color:#0b1020;font-weight:800;font-size:14px;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+.banner{margin:22px 0;padding:14px 16px;border:1px solid #315c59;background:#102c30;border-radius:14px;color:#b9f6e1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}.stat,.token{background:rgba(18,26,46,.92);border:1px solid var(--line);border-radius:16px;padding:16px}.stat strong{display:block;font-size:25px}.stat span,.muted{color:var(--muted);font-size:13px}
+.section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:26px 0 12px}.section-head h2{font-size:18px;margin:0}
+.providers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.provider{border:1px solid var(--line);background:#10182a;border-radius:12px;padding:12px;font-size:13px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn);margin-right:7px}.dot.ok{background:var(--good)}
+.tokens{display:grid;gap:10px}.token-top{display:flex;justify-content:space-between;gap:12px;align-items:start}.symbol{font-weight:800;font-size:16px}.address{color:var(--muted);font-size:12px;overflow-wrap:anywhere;margin-top:4px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:13px}.metric{font-size:13px}.metric small{display:block;color:var(--muted);font-size:11px}
+.tag{border:1px solid var(--line);border-radius:999px;padding:4px 8px;font-size:11px;color:var(--warn);white-space:nowrap}.empty{color:var(--muted);padding:22px;text-align:center;border:1px dashed var(--line);border-radius:14px}
+footer{color:var(--muted);font-size:12px;margin-top:28px}
+@media(max-width:620px){main{padding:18px 12px 40px}.stats{grid-template-columns:repeat(3,1fr);gap:7px}.stat{padding:12px 9px}.stat strong{font-size:21px}.providers{grid-template-columns:repeat(2,1fr)}.metrics{grid-template-columns:repeat(2,1fr)}h1{font-size:20px}.top{align-items:flex-start}}
+</style>
+</head>
+<body><main>
+<header class="top"><div class="brand"><div class="logo">M</div><div><h1>Meme Radar AI</h1><div class="sub">Erken token keşfi · Risk analizi · Performans takibi</div></div></div><button id="scan">Piyasayı Tara</button></header>
+<div class="banner"><strong>Salt okunur araştırma modu.</strong> Cüzdan bağlantısı, alım-satım, emir gönderimi veya para transferi yoktur.</div>
+<section class="stats"><div class="stat"><strong id="discovered">—</strong><span>Bulunan token</span></div><div class="stat"><strong id="qualified">—</strong><span>Elemeden geçen</span></div><div class="stat"><strong id="time">—</strong><span>Son tarama</span></div></section>
+<div class="section-head"><h2>Veri kaynakları</h2><span class="muted">Canlı bağlantı durumu</span></div><section class="providers" id="providers"><div class="provider">Henüz tarama yapılmadı</div></section>
+<div class="section-head"><h2>En güçlü adaylar</h2><span class="muted">En fazla 5 · Garanti değildir</span></div><section class="tokens" id="top"><div class="empty">Tarama başlatıldığında uygunluk koşullarını geçen adaylar burada görünür. Güvenlik verisi eksik tokenler önerilmez.</div></section>
+<div class="section-head"><h2>Yeni keşfedilen tokenler</h2><span class="muted">İnceleme listesi</span></div><section class="tokens" id="watch"><div class="empty">Henüz veri yok.</div></section>
+<footer>Fiyat ve piyasa verileri kaynak sağlayıcıların güncelliğine bağlıdır. Güvenlik taraması tamamlanmayan tokenler güvenli kabul edilmez. Bu uygulama yatırım tavsiyesi veya kazanç garantisi sunmaz.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const esc=v=>String(v==null?"":v).split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;").split('"').join("&quot;").split("'").join("&#39;");
+const money=v=>v==null?"—":Number(v).toLocaleString("en-US",{maximumFractionDigits:6});
+const short=v=>!v?"—":v.length>18?v.slice(0,8)+"…"+v.slice(-6):v;
+function card(t,rank){return '<article class="token"><div class="token-top"><div><div class="symbol">'+(rank?rank+". ":"")+esc(t.symbol||"UNKNOWN")+' <span class="muted">'+esc(t.name||"")+'</span></div><div class="address">'+esc(t.chain)+' · '+esc(short(t.address))+'</div></div><span class="tag">'+esc(t.security_verdict||"Güvenlik bekliyor")+'</span></div><div class="metrics"><div class="metric">'+money(t.price_usd)+'<small>Fiyat (USD)</small></div><div class="metric">'+money(t.liquidity_usd)+'<small>Likidite (USD)</small></div><div class="metric">'+money(t.volume_24h_usd)+'<small>24s hacim (USD)</small></div><div class="metric">'+(t.age_minutes==null?"—":Math.round(t.age_minutes)+" dk")+'<small>Havuz yaşı</small></div><div class="metric">'+(t.security_evidence_coverage==null?"—":Math.round(t.security_evidence_coverage*100)+"%")+'<small>Güvenlik kanıtı</small></div><div class="metric">'+esc((t.sources||[t.source||"—"]).join(", "))+'<small>Kaynak</small></div></div></article>'}
+async function scan(){const b=el("scan");b.disabled=true;b.textContent="Taranıyor…";try{const r=await fetch("/api/scan");if(!r.ok)throw new Error("Tarama şu anda tamamlanamadı.");const d=await r.json();el("discovered").textContent=d.discovered_count;el("qualified").textContent=d.qualified_count;el("time").textContent=new Date(d.scanned_at).toLocaleTimeString("tr-TR");el("providers").innerHTML=Object.entries(d.providers).map(([n,p])=>'<div class="provider"><span class="dot '+(p.ok?"ok":"")+'"></span>'+esc(n)+'<div class="muted">'+(p.ok?p.count+" kayıt":esc((p.errors||["Bağlantı yok"])[0]))+'</div></div>').join("")||'<div class="empty">Kaynak yok</div>';el("top").innerHTML=d.top_candidates.length?d.top_candidates.map((t,i)=>card(t,i+1)).join(""):'<div class="empty">Şu anda güvenlik ve veri koşullarının tamamını geçen aday bulunamadı. Eksik verili tokenler öneri listesine zorla eklenmez.</div>';el("watch").innerHTML=d.watchlist.length?d.watchlist.map(t=>card(t)).join(""):'<div class="empty">Kaynaklardan yeni token alınamadı. Sağlayıcı durumlarını kontrol edin.</div>';}catch(e){el("watch").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}finally{b.disabled=false;b.textContent="Piyasayı Tara"}}
+el("scan").addEventListener("click",scan);
+</script></body></html>

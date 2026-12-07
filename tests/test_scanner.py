@@ -1,0 +1,51 @@
+from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
+from meme_radar.scanner import scan_once
+
+
+def result(*items):
+    return ModuleResult("fixture", CONTRACT_VERSION, True, items=tuple(items))
+
+
+def test_scan_merges_sources_and_does_not_rank_incomplete_security_evidence():
+    providers = {
+        "pool": lambda: result({
+            "chain": "solana",
+            "address": "Mint1",
+            "symbol": "MEME",
+            "price_usd": "0.001",
+            "liquidity_usd": "25000",
+            "volume_24h_usd": "50000",
+            "transactions_1h": {"buys": 90, "sells": 10},
+            "pool_created_at": "2026-12-07T11:00:00+00:00",
+            "observed_at": "2026-12-07T11:59:59+00:00",
+            "source": "gecko",
+        }),
+        "token": lambda: result({
+            "chain": "solana",
+            "address": "mint1",
+            "audit": {"mintAuthorityDisabled": True, "freezeAuthorityDisabled": True, "topHoldersPercentage": 10},
+            "source": "jupiter",
+        }),
+    }
+    data = scan_once(providers)
+    assert data["discovered_count"] == 1
+    assert data["watchlist"][0]["sources"] == ["gecko", "jupiter"]
+    assert data["qualified_count"] == 0
+    assert data["trading_enabled"] is False
+
+
+def test_provider_failure_is_isolated():
+    def broken():
+        raise RuntimeError("offline")
+    data = scan_once({"bad": broken, "good": lambda: result({"chain": "base", "address": "0x1"})})
+    assert data["providers"]["bad"]["ok"] is False
+    assert data["discovered_count"] == 1
+
+
+def test_scan_rejects_unreasonable_limit():
+    try:
+        scan_once({}, limit_per_provider=0)
+    except ValueError as exc:
+        assert "limit_per_provider" in str(exc)
+    else:
+        raise AssertionError("invalid limit should fail")

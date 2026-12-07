@@ -1,0 +1,149 @@
+"""Read-only scan orchestration. It never creates transactions or trade orders."""
+
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import UTC, datetime
+from typing import Any
+
+from meme_radar.contracts import ModuleResult
+from meme_radar.modules.ranking import rank_candidates
+from meme_radar.modules.security import analyze_security
+from meme_radar.providers.fourmeme import fetch_token_page
+from meme_radar.providers.geckoterminal import fetch_new_pools
+from meme_radar.providers.jupiter import fetch_recent_tokens
+
+
+def _number(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _age_minutes(value: Any, now: datetime) -> float | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        created = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    if created.tzinfo is None:
+        return None
+    return max(0.0, (now - created).total_seconds() / 60)
+
+
+def _security_snapshot(token: dict[str, Any]) -> dict[str, Any]:
+    audit = token.get("audit") or {}
+    mint_disabled = audit.get("mintAuthorityDisabled")
+    freeze_disabled = audit.get("freezeAuthorityDisabled")
+    return {
+        "honeypot": None,
+        "sell_enabled": None,
+        "mint_authority_present": not mint_disabled if isinstance(mint_disabled, bool) else None,
+        "freeze_authority_present": not freeze_disabled if isinstance(freeze_disabled, bool) else None,
+        "lp_locked": None,
+        "top_holder_pct": audit.get("topHoldersPercentage"),
+        "deployer_pct": None,
+        "sell_tax_pct": None,
+    }
+
+
+def _build_candidate(record: dict[str, Any], now: datetime) -> dict[str, Any]:
+    tx = record.get("transactions_1h") or {}
+    stats = record.get("stats_1h") or {}
+    first_pool = record.get("first_pool") or {}
+    created_at = record.get("pool_created_at") or first_pool.get("createdAt") or first_pool.get("created_at")
+    buys = tx.get("buys", stats.get("numBuys"))
+    sells = tx.get("sells", stats.get("numSells"))
+    security = analyze_security(_security_snapshot(record)).items[0]
+    observed = record.get("observed_at")
+    quote_age = 0.0
+    if isinstance(observed, str):
+        try:
+            observed_dt = datetime.fromisoformat(observed)
+            if observed_dt.tzinfo is not None:
+                quote_age = max(0.0, (now - observed_dt).total_seconds())
+        except ValueError:
+            quote_age = 999_999.0
+    return {
+        **record,
+        "price_usd": _number(record.get("price_usd")),
+        "liquidity_usd": _number(record.get("liquidity_usd")),
+        "volume_24h_usd": _number(record.get("volume_24h_usd")),
+        "buys_1h": _number(buys),
+        "sells_1h": _number(sells),
+        "age_minutes": _age_minutes(created_at, now),
+        "security_risk_score": security.get("risk_score") if security.get("risk_score") is not None else 0,
+        "security_verdict": security["verdict"],
+        "security_evidence_coverage": security["evidence_coverage"],
+        "quote_age_seconds": quote_age,
+    }
+
+
+def scan_once(
+    providers: dict[str, Callable[[], ModuleResult]] | None = None,
+    limit_per_provider: int = 20,
+) -> dict[str, Any]:
+    """Query read-only sources concurrently and return a discovery feed plus qualified ranks."""
+    if not 1 <= limit_per_provider <= 100:
+        raise ValueError("limit_per_provider must be between 1 and 100")
+    if providers is None:
+        providers = {
+            "gecko_solana": lambda: fetch_new_pools("solana", limit_per_provider),
+            "gecko_bsc": lambda: fetch_new_pools("bsc", limit_per_provider),
+            "gecko_base": lambda: fetch_new_pools("base", limit_per_provider),
+            "gecko_eth": lambda: fetch_new_pools("eth", limit_per_provider),
+            "jupiter": fetch_recent_tokens,
+            "fourmeme": lambda: fetch_token_page(page_size=limit_per_provider),
+        }
+    provider_status: dict[str, dict[str, Any]] = {}
+    records: dict[tuple[str, str], dict[str, Any]] = {}
+    warnings: list[str] = []
+    with ThreadPoolExecutor(max_workers=min(6, len(providers) or 1)) as pool:
+        future_map = {pool.submit(provider): name for name, provider in providers.items()}
+        for future in as_completed(future_map):
+            name = future_map[future]
+            try:
+                result = future.result()
+                if not isinstance(result, ModuleResult):
+                    raise TypeError("provider must return ModuleResult")
+                provider_status[name] = {"ok": result.ok, "count": len(result.items), "errors": list(result.errors)}
+                warnings.extend(f"{name}: {warning}" for warning in result.warnings)
+                for item in result.items:
+                    chain = str(item.get("chain") or "").lower()
+                    address = str(item.get("address") or "")
+                    if not chain or not address:
+                        continue
+                    key = (chain, address.lower())
+                    current = records.setdefault(key, {})
+                    for field, value in item.items():
+                        if value is not None and value != {}:
+                            if field == "source":
+                                current.setdefault("sources", []).append(value)
+                            else:
+                                current[field] = value
+            except Exception as exc:  # noqa: BLE001 - isolate individual provider failures
+                provider_status[name] = {"ok": False, "count": 0, "errors": [str(exc)]}
+                warnings.append(f"{name}: provider unavailable")
+
+    now = datetime.now(UTC)
+    watchlist = [_build_candidate(record, now) for record in records.values()]
+    for item in watchlist:
+        item["sources"] = sorted(set(item.get("sources", [])))
+    ranked_result = rank_candidates(watchlist, limit=5)
+    ranked = list(ranked_result.items)
+    warnings.extend(ranked_result.warnings)
+    watchlist.sort(key=lambda item: (item.get("age_minutes") is None, item.get("age_minutes") or 0))
+    return {
+        "scanned_at": now.isoformat(),
+        "providers": provider_status,
+        "discovered_count": len(watchlist),
+        "qualified_count": len(ranked),
+        "watchlist": watchlist[:100],
+        "top_candidates": ranked,
+        "warnings": warnings[:100],
+        "execution_mode": "read_only",
+        "trading_enabled": False,
+    }
