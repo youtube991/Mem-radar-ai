@@ -57,6 +57,7 @@ def test_reads_mint_authorities_and_aggregates_holders():
     assert item["top_holder_pct"] == 30.0
     assert item["top_20_holders_pct"] == 35.0
     assert item["security_evidence"]["honeypot"] is None
+    assert item["token_2022_extension_report"] is None
     assert calls == ["getAccountInfo", "getTokenLargestAccounts", "getMultipleAccounts"]
 
 
