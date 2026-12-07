@@ -29,7 +29,7 @@ def _bounded_number(value: Any, key: str, maximum: float = 100.0) -> float | Non
     if value is None:
         return None
     if isinstance(value, bool):
-        raise ValueError(f"{key} must be numeric")
+        raise TypeError(f"{key} must be numeric")
     try:
         parsed = float(value)
     except (TypeError, ValueError) as exc:
@@ -63,7 +63,7 @@ def fetch_rugcheck_summary(
         raise ValueError("RugCheck score must be a non-negative integer")
     risks = payload.get("risks", [])
     if not isinstance(risks, list):
-        raise ValueError("RugCheck risks must be a list")
+        raise TypeError("RugCheck risks must be a list")
     safe_risks = []
     for risk in risks[:100]:
         if not isinstance(risk, dict):
