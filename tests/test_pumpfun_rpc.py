@@ -14,7 +14,7 @@ def _borsh_string(value):
     return struct.pack("<I", len(raw)) + raw
 
 
-def _pubkey(value=b"\\x00" * 32):
+def _pubkey(value=b"\x00" * 32):
     return value
 
 
@@ -23,17 +23,17 @@ def _create_event():
     payload += _borsh_string("Meme Token")
     payload += _borsh_string("MEME")
     payload += _borsh_string("https://metadata.invalid/token.json")
-    payload += _pubkey(b"\\x01" * 32)  # mint
-    payload += _pubkey(b"\\x02" * 32)  # bonding curve
-    payload += _pubkey(b"\\x03" * 32)  # user
-    payload += _pubkey(b"\\x04" * 32)  # creator
+    payload += _pubkey(b"\x01" * 32)  # mint
+    payload += _pubkey(b"\x02" * 32)  # bonding curve
+    payload += _pubkey(b"\x03" * 32)  # user
+    payload += _pubkey(b"\x04" * 32)  # creator
     payload += struct.pack("<q", 1_796_000_000)
     payload += struct.pack("<QQQQ", 100, 200, 300, 400)
-    payload += _pubkey(b"\\x05" * 32)  # token program
-    payload += b"\\x00\\x01"
-    payload += _pubkey(b"\\x06" * 32)  # quote mint
+    payload += _pubkey(b"\x05" * 32)  # token program
+    payload += b"\x00\x01"
+    payload += _pubkey(b"\x06" * 32)  # quote mint
     payload += struct.pack("<QQ", 500, 250)
-    payload += b"\\x00\\x01"
+    payload += b"\x00\x01"
     return base64.b64encode(payload).decode()
 
 
@@ -51,7 +51,7 @@ def test_parse_current_pump_create_event_layout():
 
 def test_parser_ignores_non_create_or_truncated_logs():
     assert parse_create_event(base64.b64encode(b"not a create event").decode()) is None
-    assert parse_create_event(base64.b64encode(CREATE_EVENT_DISCRIMINATOR + b"\\x00").decode()) is None
+    assert parse_create_event(base64.b64encode(CREATE_EVENT_DISCRIMINATOR + b"\x00").decode()) is None
 
 
 def test_rpc_adapter_extracts_create_events_without_live_network():
@@ -75,7 +75,16 @@ def test_rpc_adapter_extracts_create_events_without_live_network():
     assert calls == ["getSignaturesForAddress", "getTransaction"]
 
 
-def test_rpc_adapter_is_disabled_without_endpoint():
-    result = fetch_recent_creations(rpc_url="", transport=lambda *args, **kwargs: {})
-    assert not result.ok
-    assert "SOLANA_RPC_URL" in result.errors[0]
+def test_rpc_adapter_uses_free_public_endpoint_when_not_configured(monkeypatch):
+    monkeypatch.delenv("SOLANA_RPC_URL", raising=False)
+    calls = []
+
+    def transport(url, body, timeout):
+        calls.append(url)
+        if body["method"] == "getSignaturesForAddress":
+            return {"result": []}
+        raise AssertionError("no transaction expected for empty signature list")
+
+    result = fetch_recent_creations(rpc_url="", transport=transport)
+    assert result.ok
+    assert calls == ["https://api.mainnet-beta.solana.com"]
