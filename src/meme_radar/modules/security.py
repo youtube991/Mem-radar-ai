@@ -119,7 +119,7 @@ def analyze_security(
         contract_version=CONTRACT_VERSION,
         ok=True,
         items=({
-            "risk_score": risk_score if observed else None,
+            "risk_score": min(100, risk_score) if observed else None,
             "verdict": verdict,
             "evidence_coverage": round(coverage, 3),
             "observed_checks": observed,
