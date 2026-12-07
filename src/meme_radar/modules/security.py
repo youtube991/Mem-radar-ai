@@ -49,7 +49,8 @@ def analyze_security(
     warnings: list[str] = []
     risk_score = 0
     observed = 0
-    total = 8
+    is_token_2022 = evidence.get("token_program") == "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    total = 9 if is_token_2022 else 8
 
     def add(key: str, value: Any, points: int, bad: bool, detail: str) -> None:
         nonlocal risk_score, observed
@@ -109,13 +110,36 @@ def analyze_security(
     add("sell_tax_pct", sell_tax, 15, sell_tax is not None and sell_tax > thresholds.high_tax_pct,
         f"Sell tax: {sell_tax:.2f}%" if sell_tax is not None else "")
 
+    token_2022_extensions_reviewed = evidence.get("token_2022_extensions_reviewed")
+    if is_token_2022:
+        if token_2022_extensions_reviewed is not None and type(token_2022_extensions_reviewed) is not bool:
+            raise ValueError("token_2022_extensions_reviewed must be true, false, or null")
+        add(
+            "token_2022_extensions_reviewed",
+            token_2022_extensions_reviewed,
+            100,
+            token_2022_extensions_reviewed is False,
+            "Token-2022 extensions are not fully reviewed"
+            if token_2022_extensions_reviewed is False
+            else "Token-2022 extension review completed",
+        )
+
     coverage = observed / total
     critical_checks = {
         "honeypot": honeypot is False,
         "sell_enabled": sell_enabled is True,
         "lp_locked": lp_locked is True,
     }
-    missing_critical_checks = tuple(key for key, passed in critical_checks.items() if not passed and evidence.get(key) is None)
+    if is_token_2022:
+        critical_checks["token_2022_extensions_reviewed"] = token_2022_extensions_reviewed is True
+    missing_critical_checks = tuple(
+        key for key in critical_checks
+        if not critical_checks[key] and evidence.get(key) is None
+    )
+    failed_critical_checks = tuple(
+        key for key in critical_checks
+        if not critical_checks[key] and evidence.get(key) is not None
+    )
     critical_security_passed = all(critical_checks.values())
 
     if missing_critical_checks:
@@ -149,6 +173,7 @@ def analyze_security(
             "total_checks": total,
             "critical_security_passed": critical_security_passed,
             "missing_critical_checks": missing_critical_checks,
+            "failed_critical_checks": failed_critical_checks,
             "lp_locked_confirmed": lp_locked is True,
             "findings": tuple(findings),
             "disclaimer": "Automated checks can miss malicious behavior; absence of a flag is not proof of safety.",
