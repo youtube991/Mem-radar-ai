@@ -1,7 +1,7 @@
 """GeckoTerminal public new-pool adapter (read-only)."""
 
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
@@ -28,7 +28,7 @@ def fetch_new_pools(
         for item in included
         if isinstance(item, dict) and item.get("type") == "token"
     }
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     candidates = []
     for pool in payload["data"][:limit]:
         if not isinstance(pool, dict):
