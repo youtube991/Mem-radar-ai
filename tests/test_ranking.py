@@ -57,3 +57,10 @@ def test_ranker_returns_fewer_than_limit_when_not_enough_candidates():
 def test_invalid_values_are_rejected():
     with pytest.raises(ValueError):
         score_candidate(candidate(price_usd=0))
+
+
+def test_insufficient_security_evidence_is_excluded():
+    result = score_candidate(candidate(security_verdict="insufficient_data"))
+    assert result["eligible"] is False
+    assert result["status"] == "excluded"
+    assert "security_verdict_blocks_candidate" in result["exclusions"]
