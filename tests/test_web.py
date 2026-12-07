@@ -116,7 +116,6 @@ def test_performance_api_reports_price_only_results(monkeypatch, tmp_path):
 
 
 def test_optional_pumpfun_collector_starts_and_stops_with_web_app(monkeypatch):
-    import asyncio
     from threading import Event
 
     from meme_radar.workers import pumpfun_stream_worker
