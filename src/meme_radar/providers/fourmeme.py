@@ -22,12 +22,12 @@ def fetch_token_page(
         raise RuntimeError("Four.meme POST transport is not configured")
     payload = transport(BASE_URL, {"pageIndex": page_index, "pageSize": page_size, "type": "NEW"})
     if not isinstance(payload, dict):
-        raise ValueError("unexpected Four.meme response")
+        raise TypeError("unexpected Four.meme response")
     data: Any = payload.get("data")
     if isinstance(data, dict):
         data = data.get("list") or data.get("records") or []
     if not isinstance(data, list):
-        raise ValueError("unexpected Four.meme token-list payload")
+        raise TypeError("unexpected Four.meme token-list payload")
     now = datetime.now(UTC).isoformat()
     candidates = []
     for token in data:
