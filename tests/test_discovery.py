@@ -1,4 +1,4 @@
-from meme_radar.modules.discovery import DiscoveryConfig, FixtureProvider, discover, normalize_record
+from meme_radar.modules.discovery import (\n    DiscoveryConfig,\n    FixtureProvider,\n    discover,\n    normalize_record,\n)
 
 
 def test_normalize_accepts_common_address_field_names():
