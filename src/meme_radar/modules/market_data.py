@@ -65,10 +65,10 @@ def normalize_quote(raw: dict[str, Any], source: str, *, now: datetime | None = 
     if not isinstance(observed, datetime) or observed.tzinfo is None:
         raise ValueError("observed_at must be a timezone-aware timestamp")
 
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
-    age = (now.astimezone(timezone.utc) - observed.astimezone(UTC)).total_seconds()
+    age = (now.astimezone(UTC) - observed.astimezone(UTC)).total_seconds()
     if age < -30:
         raise ValueError("quote timestamp is too far in the future")
     if age > max_age_seconds:
@@ -81,7 +81,7 @@ def normalize_quote(raw: dict[str, Any], source: str, *, now: datetime | None = 
         liquidity_usd=_number(raw.get("liquidity_usd"), "liquidity_usd"),
         volume_24h_usd=_number(raw.get("volume_24h_usd"), "volume_24h_usd"),
         market_cap_usd=_number(raw.get("market_cap_usd"), "market_cap_usd"),
-        observed_at=observed.astimezone(timezone.utc),
+        observed_at=observed.astimezone(UTC),
         source=source,
         pool_address=(str(raw["pool_address"]).strip() if raw.get("pool_address") else None),
     )
