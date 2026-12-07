@@ -18,7 +18,7 @@ from meme_radar.providers.jupiter import fetch_recent_tokens
 from meme_radar.providers.pumpfun_rpc import fetch_recent_creations
 from meme_radar.providers.pumpfun_stream_store import fetch_stored_launches
 from meme_radar.providers.rugcheck import fetch_rugcheck_summary
-from meme_radar.providers.solana_sellability import fetch_jupiter_sell_route
+from meme_radar.providers.solana_sellability import fetch_jupiter_sell_simulation
 from meme_radar.providers.solana_token_risk import inspect_solana_token
 
 
@@ -240,47 +240,66 @@ def scan_once(
         "scope": "third-party risk score and reported LP percentage; not independent LP-lock proof",
     }
 
-    # Jupiter quote-only endpoint accepts no wallet/taker. Keyless access is
-    # limited to 0.5 requests/second, so probe at most one token per scan.
-    sell_route_record = next(
+    # Jupiter /order with a public top-holder address returns an unsigned
+    # transaction. Simulate it with sigVerify=false and replaceRecentBlockhash;
+    # never sign, submit, or broadcast it. Probe at most one token per scan.
+    sell_simulation_record = next(
         (
             record for record in solana_records
             if isinstance(record.get("token_decimals"), int)
             and not isinstance(record.get("token_decimals"), bool)
             and 0 <= record["token_decimals"] <= 18
+            and isinstance(record.get("largest_holder_wallet"), str)
+            and isinstance(record.get("largest_holder_token_amount_raw"), int)
+            and record["largest_holder_token_amount_raw"] > 0
         ),
         None,
     )
-    sell_route_ok = 0
-    sell_route_errors = 0
-    if sell_route_record is not None:
+    sell_simulation_ok = 0
+    sell_simulation_errors = 0
+    sell_simulation_attempted = 0
+    if sell_simulation_record is not None:
+        sell_simulation_attempted = 1
+        one_token_raw = 10 ** sell_simulation_record["token_decimals"]
+        holder_probe_raw = max(
+            1,
+            sell_simulation_record["largest_holder_token_amount_raw"] // 100,
+        )
+        probe_amount_raw = min(one_token_raw, holder_probe_raw)
         try:
-            result = fetch_jupiter_sell_route(
-                sell_route_record["address"],
-                10 ** sell_route_record["token_decimals"],
+            result = fetch_jupiter_sell_simulation(
+                sell_simulation_record["address"],
+                probe_amount_raw,
+                sell_simulation_record["largest_holder_wallet"],
             )
             if result.ok and result.items:
                 evidence_item = result.items[0]
-                sell_route_record.update({
-                    key: value for key, value in evidence_item.items()
-                    if key != "security_evidence"
-                })
-                sell_route_record["security_evidence"] = {
-                    **(sell_route_record.get("security_evidence") or {}),
-                    **(evidence_item.get("security_evidence") or {}),
+                old_evidence = sell_simulation_record.get("security_evidence") or {}
+                new_evidence = evidence_item.get("security_evidence") or {}
+                sell_simulation_record["security_evidence"] = {
+                    **old_evidence,
+                    **{key: value for key, value in new_evidence.items() if value is not None},
                 }
-                sell_route_ok += 1
+                sell_simulation_record["security_evidence_sources"] = {
+                    **(sell_simulation_record.get("security_evidence_sources") or {}),
+                    **(evidence_item.get("security_evidence_sources") or {}),
+                }
+                sell_simulation_record.update({
+                    key: value for key, value in evidence_item.items()
+                    if key not in {"security_evidence", "security_evidence_sources"}
+                })
+                sell_simulation_ok += 1
                 warnings.extend(result.warnings)
             else:
-                sell_route_errors += 1
-        except Exception:  # noqa: BLE001 - quote failure is not a honeypot verdict
-            sell_route_errors += 1
-    provider_status["solana_sell_route"] = {
-        "ok": sell_route_errors == 0,
-        "count": sell_route_ok,
-        "errors": ["Jupiter sell-route quote unavailable"] if sell_route_errors else [],
-        "attempted": 1 if sell_route_record is not None else 0,
-        "scope": "one-token-to-SOL quote only; no taker, transaction, signing, or execution",
+                sell_simulation_errors += 1
+        except Exception:  # noqa: BLE001 - simulation failure leaves sellability unknown
+            sell_simulation_errors += 1
+    provider_status["solana_sell_simulation"] = {
+        "ok": sell_simulation_errors == 0,
+        "count": sell_simulation_ok,
+        "errors": ["Jupiter/Solana sell simulation request failed"] if sell_simulation_errors else [],
+        "attempted": sell_simulation_attempted,
+        "scope": "one public largest-holder address and probe amount; unsigned transaction; signature verification disabled; never broadcast",
     }
 
     # Optional GoPlus security intelligence. It is free-tier compatible but
