@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from meme_radar.contracts import CONTRACT_VERSION, Evidence, ModuleResult, TokenCandidate
 
@@ -20,7 +20,7 @@ def test_module_result_defaults_are_safe_and_empty():
 
 
 def test_evidence_records_provenance():
-    observed = datetime.now(timezone.utc)
+    observed = datetime.now(UTC)
     evidence = Evidence(key="liquidity_usd", value=12000, source="fixture", observed_at=observed)
     assert evidence.source == "fixture"
     assert evidence.observed_at == observed
