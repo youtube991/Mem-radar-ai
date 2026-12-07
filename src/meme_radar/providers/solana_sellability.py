@@ -1,7 +1,8 @@
-"""Read-only Jupiter quote adapter for Solana token-to-SOL route availability.
+"""Read-only Jupiter quote and unsigned Solana sell-simulation adapters.
 
-A quote is not an executed or simulated sale. This adapter never requests a
-taker wallet, transaction, signature, or execution endpoint.
+The quote helper never requests a taker. The simulation helper uses a public
+on-chain holder address and Solana RPC simulateTransaction with signature
+verification disabled; it never requests a private key or broadcasts a tx.
 """
 from __future__ import annotations
 
