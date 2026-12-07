@@ -19,7 +19,7 @@ def _number(value: Any, key: str) -> float | None:
     if value is None:
         return None
     if isinstance(value, bool):
-        raise ValueError(f"{key} must be numeric, not boolean")
+        raise TypeError(f"{key} must be numeric, not boolean")
     try:
         parsed = float(value)
     except (TypeError, ValueError) as exc:
