@@ -15,7 +15,7 @@ TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
 
 def _b58(data: bytes) -> str:
     alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
-    zeros = len(data) - len(data.lstrip(b"\\x00"))
+    zeros = next((index for index, byte in enumerate(data) if byte != 0), len(data))
     number = int.from_bytes(data, "big")
     result = ""
     while number:
