@@ -91,3 +91,18 @@ def test_unexpected_trailing_bytes_without_mint_marker_remain_unreviewed():
     report = decode_mint_extensions(bytes(166) + b"\\x01\\x00\\x01\\x00x")
     assert report["extensions_reviewed"] is False
     assert "Unexpected trailing bytes" in report["parse_warning"]
+
+
+def test_account_only_extension_in_mint_is_flagged_for_manual_review():
+    report = decode_mint_extensions(_mint_with_extensions((26, b"\\x00")))
+    assert report["unexpected_account_extensions"] == ["pausable_account"]
+    assert report["extensions_reviewed"] is False
+
+
+def test_confidential_mint_burn_and_permissioned_burn_are_sensitive():
+    report = decode_mint_extensions(
+        _mint_with_extensions((23, b"\\x00" * 8), (27, b"\\x00" * 8))
+    )
+    assert "confidential_mint_burn" in report["sensitive_extensions"]
+    assert "permissioned_burn" in report["sensitive_extensions"]
+    assert report["extensions_reviewed"] is False
