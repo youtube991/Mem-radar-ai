@@ -57,3 +57,5 @@ Each module has deterministic offline tests. CI runs Ruff and pytest. A passing 
 - Optional OpenAI-compatible AI explanations use `AI_API_KEY`, `AI_MODEL`, and optional `AI_BASE_URL`. AI only explains the deterministic ranking; it cannot alter scores or issue trade instructions. No API key is committed.
 
 - Durable performance history supports optional PostgreSQL via `DATABASE_URL` and the `postgres` extra. SQLite remains the local fallback. A zero-cost Neon Free database is one possible host; its current quotas and scale-to-zero behavior still apply.
+
+- Optional hourly checkpoint scheduler: after deployment, set GitHub Actions secrets `MEME_RADAR_URL` and `MEME_RADAR_PASSWORD`. The workflow skips safely while these are absent and calls only the read-only `/api/scan` endpoint when configured.
