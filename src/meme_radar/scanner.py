@@ -61,6 +61,8 @@ def _security_snapshot(token: dict[str, Any]) -> dict[str, Any]:
         "top_holder_pct": evidence.get("top_holder_pct", audit.get("topHoldersPercentage")),
         "deployer_pct": evidence.get("deployer_pct"),
         "sell_tax_pct": evidence.get("sell_tax_pct"),
+        "token_program": token.get("token_program"),
+        "token_2022_extensions_reviewed": token.get("token_2022_extensions_reviewed"),
     }
 
 
