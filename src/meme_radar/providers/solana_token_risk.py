@@ -179,7 +179,8 @@ def inspect_solana_token(
             "risk_scope": "mint authorities and sampled holders only; not a honeypot or LP-lock audit",
         },),
         warnings=(
-            ("Token-2022 extensions were detected but not decoded; transfer restrictions and fees remain unverified.",)
-            if token_2022_extensions_present else ()
+            (token_2022_extension_report.get("parse_warning") or "Token-2022 extension review is incomplete.",)
+            if token_2022_extension_report.get("extensions_present")
+            and not token_2022_extension_report.get("extensions_reviewed") else ()
         ),
     )
