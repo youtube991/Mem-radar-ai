@@ -12,7 +12,7 @@ BASE_URL = "https://api.jup.ag/tokens/v2"
 def fetch_recent_tokens(transport: Callable[..., object] = get_json) -> ModuleResult:
     payload = transport(f"{BASE_URL}/recent")
     if not isinstance(payload, list):
-        raise ValueError("unexpected Jupiter recent-token response")
+        raise TypeError("unexpected Jupiter recent-token response")
     now = datetime.now(UTC).isoformat()
     candidates = []
     for token in payload:
