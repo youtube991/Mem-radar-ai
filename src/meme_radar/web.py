@@ -5,10 +5,11 @@ from pathlib import Path
 from secrets import compare_digest
 from threading import Lock
 from time import monotonic
+from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, status
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.responses import HTMLResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
 from meme_radar.scanner import scan_once
 
@@ -16,7 +17,7 @@ app = FastAPI(title="Meme Radar AI", docs_url=None, redoc_url=None)
 _basic = HTTPBasic(auto_error=False)
 
 
-def require_dashboard_password(credentials: HTTPBasicCredentials | None = Depends(_basic)) -> bool:
+def require_dashboard_password(credentials: Annotated[HTTPBasicCredentials | None, Depends(_basic)]) -> bool:
     expected = os.getenv("DASHBOARD_PASSWORD")
     if not expected:
         return True  # Local development only; configure this secret before public deployment.
