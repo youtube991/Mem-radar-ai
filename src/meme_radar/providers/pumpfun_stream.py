@@ -38,8 +38,7 @@ def _parse_instruction_event(encoded: str) -> dict[str, Any] | None:
         raw = _base58_decode(encoded)
     except ValueError:
         return None
-    if raw.startswith(ANCHOR_CPI_EVENT_TAG):
-        raw = raw[len(ANCHOR_CPI_EVENT_TAG):]
+    raw = raw.removeprefix(ANCHOR_CPI_EVENT_TAG)
     if not raw.startswith(CREATE_EVENT_DISCRIMINATOR):
         return None
     return parse_create_event(base64.b64encode(raw).decode("ascii"))
