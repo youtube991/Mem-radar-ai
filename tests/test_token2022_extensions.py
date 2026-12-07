@@ -45,7 +45,7 @@ def test_transfer_fee_configuration_decodes_old_and_new_fee_schedules():
 
 def test_frozen_default_state_and_non_transferable_are_flagged():
     report = decode_mint_extensions(
-        _mint_with_extensions((6, b"\\x02"), (9, b""))
+        _mint_with_extensions((6, b"\x02"), (9, b""))
     )
     assert report["default_account_state"] == "frozen"
     assert report["non_transferable"] is True
@@ -55,9 +55,9 @@ def test_frozen_default_state_and_non_transferable_are_flagged():
 def test_permanent_delegate_transfer_hook_and_pausable_are_detected():
     report = decode_mint_extensions(
         _mint_with_extensions(
-            (12, b"\\x03" * 32),
-            (14, b"\\x00" * 32 + b"\\x04" * 32),
-            (25, b"\\x05" * 32 + b"\\x01"),
+            (12, b"\x03" * 32),
+            (14, b"\x00" * 32 + b"\x04" * 32),
+            (25, b"\x05" * 32 + b"\x01"),
         )
     )
     assert report["permanent_delegate_present"] is True
@@ -83,25 +83,25 @@ def test_duplicate_extension_type_is_rejected():
 def test_truncated_tlv_is_rejected():
     _assert_raises(
         "value is truncated",
-        lambda: decode_mint_extensions(bytes(165) + b"\\x01" + b"\\x01\\x00\\x04\\x00x"),
+        lambda: decode_mint_extensions(bytes(165) + b"\x01" + b"\x01\x00\x04\x00x"),
     )
 
 
 def test_unexpected_trailing_bytes_without_mint_marker_remain_unreviewed():
-    report = decode_mint_extensions(bytes(166) + b"\\x01\\x00\\x01\\x00x")
+    report = decode_mint_extensions(bytes(166) + b"\x01\x00\x01\x00x")
     assert report["extensions_reviewed"] is False
     assert "Unexpected trailing bytes" in report["parse_warning"]
 
 
 def test_account_only_extension_in_mint_is_flagged_for_manual_review():
-    report = decode_mint_extensions(_mint_with_extensions((26, b"\\x00")))
+    report = decode_mint_extensions(_mint_with_extensions((26, b"\x00")))
     assert report["unexpected_account_extensions"] == ["pausable_account"]
     assert report["extensions_reviewed"] is False
 
 
 def test_confidential_mint_burn_and_permissioned_burn_are_sensitive():
     report = decode_mint_extensions(
-        _mint_with_extensions((23, b"\\x00" * 8), (27, b"\\x00" * 8))
+        _mint_with_extensions((23, b"\x00" * 8), (27, b"\x00" * 8))
     )
     assert "confidential_mint_burn" in report["sensitive_extensions"]
     assert "permissioned_burn" in report["sensitive_extensions"]
