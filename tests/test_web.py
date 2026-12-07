@@ -217,3 +217,34 @@ def test_production_refuses_public_access_without_dashboard_password(monkeypatch
     client = TestClient(web.app)
     assert client.get("/").status_code == 503
     assert client.get("/api/health").status_code == 200
+
+
+def test_stale_historical_quote_is_not_recorded_as_checkpoint(monkeypatch, tmp_path):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("PERFORMANCE_DB_PATH", str(tmp_path / "stale-performance.sqlite"))
+    store = PerformanceStore(tmp_path / "stale-performance.sqlite")
+    recommendation_id = store.record_recommendation(RecommendationSnapshot(
+        chain="solana",
+        token_address="OldStaleToken",
+        symbol="STALE",
+        recommended_price_usd=0.01,
+        price_band_low_usd=0.009,
+        price_band_high_usd=0.011,
+        price_source="initial-feed",
+        recommended_at=datetime.now(UTC) - timedelta(hours=25),
+    ))
+
+    def stale_quote(chain, address):
+        return ModuleResult(
+            module="test_quote",
+            contract_version=CONTRACT_VERSION,
+            ok=True,
+            items=({
+                "price_usd": 0.02,
+                "observed_at": (datetime.now(UTC) - timedelta(hours=2)).isoformat(),
+            },),
+        )
+
+    monkeypatch.setattr(web, "fetch_token_quote", stale_quote)
+    web._record_scan_recommendations({"top_candidates": [], "watchlist": []})
+    assert store.report(recommendation_id)["observations"] == []
