@@ -130,6 +130,8 @@ def scan_once(
 
     now = datetime.now(UTC)
     watchlist = [_build_candidate(record, now) for record in records.values()]
+    for item in watchlist:
+        item["sources"] = sorted(set(item.get("sources", [])))
     ranked_result = rank_candidates(watchlist, limit=5)
     ranked = list(ranked_result.items)
     warnings.extend(ranked_result.warnings)
