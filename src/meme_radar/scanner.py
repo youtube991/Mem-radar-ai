@@ -4,6 +4,7 @@ import os
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
+from time import perf_counter
 from typing import Any
 
 from meme_radar.contracts import ModuleResult
@@ -128,14 +129,27 @@ def scan_once(
     records: dict[tuple[str, str], dict[str, Any]] = {}
     warnings: list[str] = []
     with ThreadPoolExecutor(max_workers=min(6, len(providers) or 1)) as pool:
-        future_map = {pool.submit(provider): name for name, provider in providers.items()}
+        future_map = {
+            pool.submit(provider): (name, perf_counter())
+            for name, provider in providers.items()
+        }
         for future in as_completed(future_map):
-            name = future_map[future]
+            name, submitted_at = future_map[future]
+            latency_ms = round((perf_counter() - submitted_at) * 1000, 2)
+            checked_at = datetime.now(UTC).isoformat()
             try:
                 result = future.result()
                 if not isinstance(result, ModuleResult):
                     raise TypeError("provider must return ModuleResult")
-                provider_status[name] = {"ok": result.ok, "count": len(result.items), "errors": list(result.errors)}
+                provider_status[name] = {
+                    "ok": result.ok,
+                    "status": "ok" if result.ok else "degraded",
+                    "count": len(result.items),
+                    "errors": list(result.errors),
+                    "latency_ms": latency_ms,
+                    "checked_at": checked_at,
+                    "last_success_at": checked_at if result.ok else None,
+                }
                 warnings.extend(f"{name}: {warning}" for warning in result.warnings)
                 for item in result.items:
                     chain = str(item.get("chain") or "").lower()
@@ -151,7 +165,15 @@ def scan_once(
                             else:
                                 current[field] = value
             except Exception as exc:  # noqa: BLE001 - isolate individual provider failures
-                provider_status[name] = {"ok": False, "count": 0, "errors": [str(exc)]}
+                provider_status[name] = {
+                    "ok": False,
+                    "status": "error",
+                    "count": 0,
+                    "errors": [str(exc)],
+                    "latency_ms": latency_ms,
+                    "checked_at": checked_at,
+                    "last_success_at": None,
+                }
                 warnings.append(f"{name}: provider unavailable")
 
     # Enrich a bounded number of Solana candidates with on-chain mint and holder evidence.
