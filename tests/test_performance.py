@@ -75,3 +75,64 @@ def test_observation_requires_existing_recommendation(tmp_path):
 def test_missing_report_returns_none(tmp_path):
     store = PerformanceStore(tmp_path / "performance.sqlite")
     assert store.report("not-found") is None
+
+
+
+def test_checkpoint_is_recorded_once_when_elapsed_and_return_is_calculated(tmp_path):
+    store = PerformanceStore(tmp_path / "performance.sqlite")
+    snapshot = make_snapshot()
+    rec_id = store.record_recommendation(snapshot)
+    checkpoint_time = snapshot.recommended_at + timedelta(hours=25)
+
+    first = store.record_due_observation(
+        chain="solana",
+        token_address="TokenAddress123",
+        price_usd=0.00005,
+        price_source="fixture-feed",
+        observed_at=checkpoint_time,
+        liquidity_usd=40000,
+        volume_24h_usd=90000,
+    )
+    second = store.record_due_observation(
+        chain="solana",
+        token_address="TokenAddress123",
+        price_usd=0.00006,
+        price_source="fixture-feed",
+        observed_at=checkpoint_time + timedelta(minutes=5),
+    )
+
+    assert first["recommendation_id"] == rec_id
+    assert first["checkpoint"] == "1h"
+    assert second is None
+    report = store.report(rec_id)
+    assert report["observations"][0]["change_pct"] == pytest.approx(100.0)
+
+
+def test_checkpoint_waits_for_its_time_window(tmp_path):
+    store = PerformanceStore(tmp_path / "performance.sqlite")
+    snapshot = make_snapshot()
+    store.record_recommendation(snapshot)
+    result = store.record_due_observation(
+        chain="solana",
+        token_address="TokenAddress123",
+        price_usd=0.00003,
+        price_source="fixture",
+        observed_at=snapshot.recommended_at + timedelta(minutes=30),
+    )
+    assert result is None
+
+
+def test_performance_list_shows_latest_return(tmp_path):
+    store = PerformanceStore(tmp_path / "performance.sqlite")
+    snapshot = make_snapshot()
+    rec_id = store.record_recommendation(snapshot)
+    store.record_observation(PriceObservation(
+        recommendation_id=rec_id,
+        price_usd=0.00005,
+        price_source="fixture",
+        checkpoint="24h",
+        observed_at=snapshot.recommended_at + timedelta(hours=24),
+    ))
+    rows = store.list_performance()
+    assert rows[0]["change_pct"] == pytest.approx(100.0)
+    assert rows[0]["checkpoint"] == "24h"
