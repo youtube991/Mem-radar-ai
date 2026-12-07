@@ -50,7 +50,8 @@ def analyze_security(
     risk_score = 0
     observed = 0
     is_token_2022 = evidence.get("token_program") == "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
-    total = 9 if is_token_2022 else 8
+    is_solana = str(evidence.get("chain") or "").lower() == "solana"
+    total = 8 + int(is_token_2022) + int(is_solana)
 
     def add(key: str, value: Any, points: int, bad: bool, detail: str) -> None:
         nonlocal risk_score, observed
@@ -124,6 +125,20 @@ def analyze_security(
     add("sell_tax_pct", sell_tax, 15, sell_tax is not None and sell_tax > thresholds.high_tax_pct,
         f"Sell tax: {sell_tax:.2f}%" if sell_tax is not None else "")
 
+    solana_mint_inspection_completed = evidence.get("solana_mint_inspection_completed")
+    if is_solana:
+        if solana_mint_inspection_completed is not None and type(solana_mint_inspection_completed) is not bool:
+            raise ValueError("solana_mint_inspection_completed must be true, false, or null")
+        add(
+            "solana_mint_inspection_completed",
+            solana_mint_inspection_completed,
+            100,
+            solana_mint_inspection_completed is False,
+            "Solana mint owner and extension inspection completed"
+            if solana_mint_inspection_completed is True
+            else "Solana mint inspection is incomplete",
+        )
+
     token_2022_extensions_reviewed = evidence.get("token_2022_extensions_reviewed")
     if is_token_2022:
         if token_2022_extensions_reviewed is not None and type(token_2022_extensions_reviewed) is not bool:
@@ -144,6 +159,8 @@ def analyze_security(
         "sell_enabled": sell_enabled is True,
         "lp_locked": lp_locked is True,
     }
+    if is_solana:
+        critical_checks["solana_mint_inspection_completed"] = solana_mint_inspection_completed is True
     if is_token_2022:
         critical_checks["token_2022_extensions_reviewed"] = token_2022_extensions_reviewed is True
     missing_critical_checks = tuple(
