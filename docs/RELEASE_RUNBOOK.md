@@ -49,7 +49,7 @@ The hourly workflow skips safely while either secret is absent. Once configured,
 
 ## 5. Live release checks
 
-1. Confirm `/api/health` returns `status=ok`, `trading_enabled=false`, and the expected capability flags.
+1. Confirm `/api/health` returns `ready=true`, `status=ok`, `trading_enabled=false`, and the expected capability flags.
 2. Open the dashboard and run one scan.
 3. Review provider status, request latency, last-check time, and warnings.
 4. Confirm missing security evidence leaves candidates unranked; do not relax the critical gate just to fill five slots.
