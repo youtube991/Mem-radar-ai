@@ -83,10 +83,15 @@ def _expiry(value: Any) -> float | None:
     return None
 
 
-def _lp_holder_evidence(lp_holders: Any) -> dict[str, Any]:
+def _lp_holder_evidence(
+    lp_holders: Any,
+    lp_holder_count: Any,
+    is_in_dex: bool | None,
+) -> dict[str, Any]:
     if not isinstance(lp_holders, list) or not lp_holders:
         return {
             "lp_locked": None,
+            "lp_lock_scope": "incomplete_or_unverified",
             "lp_locked_pct_reported": None,
             "lp_holder_coverage_pct": None,
             "lp_unlocked_pct_reported": None,
@@ -121,31 +126,67 @@ def _lp_holder_evidence(lp_holders: Any) -> dict[str, Any]:
             else:
                 unresolved_pct += fraction
             continue
-        active = False
+
+        balance = holder.get("balance")
+        try:
+            balance_value = float(balance)
+        except (TypeError, ValueError):
+            balance_value = 0.0
+        if not isfinite(balance_value) or balance_value <= 0:
+            unresolved_pct += fraction
+            continue
+
+        active_locked_amount = 0.0
         for detail in details:
             if not isinstance(detail, dict):
                 continue
             end_time = _expiry(detail.get("end_time"))
-            if end_time is not None and end_time > now:
-                active = True
-                break
-        if active:
-            locked_pct += fraction
-        else:
-            unlocked_pct += fraction
+            if end_time is None or end_time <= now:
+                continue
+            try:
+                amount = float(detail.get("amount"))
+            except (TypeError, ValueError):
+                continue
+            if isfinite(amount) and amount > 0:
+                active_locked_amount += amount
+        locked_ratio = min(1.0, active_locked_amount / balance_value)
+        locked_pct += fraction * locked_ratio
+        unlocked_pct += fraction * (1.0 - locked_ratio)
 
-    # An observed unlocked LP holder is sufficient to disprove a fully locked
-    # pool. An all-locked top-10 sample is not proof for other pools/holders.
-    lp_locked: bool | None = False if unlocked_pct > 0 else None
+    try:
+        holder_count = int(lp_holder_count)
+    except (TypeError, ValueError):
+        holder_count = None
+    complete_sample = (
+        holder_count is not None
+        and 0 < holder_count <= 10
+        and valid_count == min(holder_count, len(lp_holders))
+        and total_pct >= 0.999
+    )
+    if unlocked_pct > 0:
+        lp_locked: bool | None = False
+        scope = "largest_main_pool_has_reported_unlocked_share"
+    elif (
+        is_in_dex is True
+        and complete_sample
+        and locked_pct >= 0.999
+        and unresolved_pct == 0
+    ):
+        lp_locked = True
+        scope = "largest_main_pool_all_reported_holders_locked"
+    else:
+        lp_locked = None
+        scope = "incomplete_or_unverified"
+
     return {
         "lp_locked": lp_locked,
+        "lp_lock_scope": scope,
         "lp_locked_pct_reported": round(locked_pct * 100, 4),
         "lp_holder_coverage_pct": round(total_pct * 100, 4),
         "lp_unlocked_pct_reported": round(unlocked_pct * 100, 4),
-        "lp_holder_evidence_count": valid_count,
         "lp_unresolved_pct_reported": round(unresolved_pct * 100, 4),
+        "lp_holder_evidence_count": valid_count,
     }
-
 
 def _unwrap_result(payload: Any, address: str) -> dict[str, Any]:
     if not isinstance(payload, dict):
@@ -167,7 +208,8 @@ def _normalized_item(
     token: dict[str, Any],
 ) -> dict[str, Any]:
     retrieved_at = datetime.now(UTC).isoformat()
-    lp = _lp_holder_evidence(token.get("lp_holders"))
+    is_in_dex = _flag(token.get("is_in_dex"))
+    lp = _lp_holder_evidence(token.get("lp_holders"), token.get("lp_holder_count"), is_in_dex)
     sell_tax = _fraction(token.get("sell_tax"), "sell_tax")
     honeypot = _flag(token.get("is_honeypot"))
     cannot_sell_all = _flag(token.get("cannot_sell_all"))
@@ -211,7 +253,8 @@ def _normalized_item(
         "address": address,
         "security_evidence": evidence,
         "goplus_retrieved_at": retrieved_at,
-        "goplus_is_in_dex": _flag(token.get("is_in_dex")),
+        "goplus_is_in_dex": is_in_dex,
+        "goplus_lp_lock_scope": lp["lp_lock_scope"],
         "goplus_lp_locked_pct_reported": lp["lp_locked_pct_reported"],
         "goplus_lp_holder_coverage_pct": lp["lp_holder_coverage_pct"],
         "goplus_lp_unlocked_pct_reported": lp["lp_unlocked_pct_reported"],
@@ -254,7 +297,9 @@ def fetch_solana_token_security(
         ok=True,
         items=(item,),
         warnings=(
-            "GoPlus LP evidence covers a top-holder sample; an all-locked sample is not proof that every pool is locked.",
+            "GoPlus LP evidence covers the largest reported pool only; secondary pools are outside this lock check.",
+        ) if item["security_evidence"]["lp_locked"] is True else (
+            "GoPlus could not establish a complete active LP lock for the largest reported pool.",
         ) if item["security_evidence"]["lp_locked"] is None else (),
     )
 
@@ -289,6 +334,8 @@ def fetch_evm_token_security(
         ok=True,
         items=(item,),
         warnings=(
-            "GoPlus LP evidence covers a top-holder sample; an all-locked sample is not proof that every pool is locked.",
+            "GoPlus LP evidence covers the largest reported pool only; secondary pools are outside this lock check.",
+        ) if item["security_evidence"]["lp_locked"] is True else (
+            "GoPlus could not establish a complete active LP lock for the largest reported pool.",
         ) if item["security_evidence"]["lp_locked"] is None else (),
     )
