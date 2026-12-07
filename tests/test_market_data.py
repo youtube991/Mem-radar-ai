@@ -1,8 +1,8 @@
 from datetime import UTC, datetime, timedelta
 
 from meme_radar.modules.market_data import (
-    collect_quotes,
     FixtureMarketProvider,
+    collect_quotes,
     normalize_quote,
 )
 
