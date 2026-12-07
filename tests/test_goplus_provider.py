@@ -85,6 +85,36 @@ def test_evm_security_maps_honeypot_sell_tax_and_unlocked_lp():
     assert item["security_evidence"]["lp_locked"] is False
 
 
+def test_evm_security_exposes_contract_control_flags_without_coercing_unknowns():
+    def fake(*_args, **_kwargs):
+        return {
+            "code": "1",
+            "result": {
+                EVM_ADDRESS.lower(): {
+                    "hidden_owner": "1",
+                    "owner_change_balance": "0",
+                    "selfdestruct": "1",
+                    "external_call": "0",
+                    "is_blacklisted": "1",
+                    "transfer_pausable": "1",
+                    "cannot_buy": "0",
+                    "trading_cooldown": "1",
+                    "anti_whale_modifiable": "0",
+                    "slippage_modifiable": "0",
+                    "is_proxy": "1",
+                    "is_open_source": "0",
+                }
+            },
+        }
+
+    item = fetch_evm_token_security("base", EVM_ADDRESS, "token", fake).items[0]
+    flags = item["security_evidence"]["evm_contract_flags"]
+    assert flags["hidden_owner"] is True
+    assert flags["owner_change_balance"] is False
+    assert flags["selfdestruct"] is True
+    assert flags["is_open_source"] is False
+
+
 def test_provider_requires_token_and_rejects_unknown_chain():
     try:
         fetch_solana_token_security(SOL_MINT, access_token=" ")
