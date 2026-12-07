@@ -32,6 +32,8 @@ def fetch_recent_tokens(transport: Callable[..., object] = get_json) -> ModuleRe
             "is_verified": token.get("isVerified"),
             "audit": token.get("audit") or {},
             "stats_24h": token.get("stats24h") or {},
+            "stats_1h": token.get("stats1h") or {},
+            "first_pool": token.get("firstPool") or {},
             "observed_at": now,
         })
     return ModuleResult(
