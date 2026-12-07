@@ -57,7 +57,7 @@ def test_permanent_delegate_transfer_hook_and_pausable_are_detected():
         _mint_with_extensions(
             (12, b"\\x03" * 32),
             (14, b"\\x00" * 32 + b"\\x04" * 32),
-            (26, b"\\x05" * 32 + b"\\x01"),
+            (25, b"\\x05" * 32 + b"\\x01"),
         )
     )
     assert report["permanent_delegate_present"] is True
