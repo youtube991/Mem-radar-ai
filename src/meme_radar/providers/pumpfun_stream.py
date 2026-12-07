@@ -30,7 +30,7 @@ def _base58_decode(value: str) -> bytes:
         number = number * 58 + lookup[char]
     zeros = len(value) - len(value.lstrip("1"))
     body = number.to_bytes((number.bit_length() + 7) // 8, "big") if number else b""
-    return b"\\x00" * zeros + body
+    return b"\x00" * zeros + body
 
 
 def _parse_instruction_event(encoded: str) -> dict[str, Any] | None:
