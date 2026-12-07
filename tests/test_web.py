@@ -1,6 +1,10 @@
+from datetime import UTC, datetime, timedelta
+
 from fastapi.testclient import TestClient
 
 from meme_radar import web
+from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
+from meme_radar.modules.performance import PerformanceStore, RecommendationSnapshot
 
 
 def test_health_is_read_only():
@@ -154,3 +158,45 @@ def test_performance_store_uses_postgres_when_database_url_is_set(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@example.test/db")
     store = web._performance_store()
     assert store.database_url == "postgresql://user:pass@example.test/db"
+
+
+def test_due_performance_checkpoint_refreshes_token_outside_watchlist(monkeypatch, tmp_path):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("PERFORMANCE_DB_PATH", str(tmp_path / "performance.sqlite"))
+    store = PerformanceStore(tmp_path / "performance.sqlite")
+    snapshot = RecommendationSnapshot(
+        chain="solana",
+        token_address="OldTokenAddress",
+        symbol="OLD",
+        recommended_price_usd=0.01,
+        price_band_low_usd=0.009,
+        price_band_high_usd=0.011,
+        price_source="initial-feed",
+        recommended_at=datetime.now(UTC) - timedelta(hours=25),
+    )
+    recommendation_id = store.record_recommendation(snapshot)
+    called = []
+
+    def fake_quote(chain, address):
+        called.append((chain, address))
+        return ModuleResult(
+            module="test_quote",
+            contract_version=CONTRACT_VERSION,
+            ok=True,
+            items=({
+                "price_usd": 0.02,
+                "observed_at": datetime.now(UTC).isoformat(),
+                "liquidity_usd": 50000,
+                "volume_24h_usd": 80000,
+                "market_cap_usd": 250000,
+            },),
+        )
+
+    monkeypatch.setattr(web, "fetch_token_quote", fake_quote)
+    web._record_scan_recommendations({"top_candidates": [], "watchlist": []})
+
+    report = store.report(recommendation_id)
+    assert called == [("solana", "OldTokenAddress")]
+    assert report["observations"][0]["checkpoint"] == "24h"
+    assert report["observations"][0]["price_source"] == "dexscreener"
+    assert report["observations"][0]["change_pct"] == pytest.approx(100.0)
