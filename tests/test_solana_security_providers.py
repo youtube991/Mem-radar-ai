@@ -1,3 +1,4 @@
+# isort: skip_file
 from meme_radar.providers.rugcheck import fetch_rugcheck_summary
 from meme_radar.providers.solana_sellability import SOL_MINT, fetch_jupiter_sell_route
 
