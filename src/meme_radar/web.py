@@ -10,11 +10,11 @@ from time import monotonic
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, status
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
-from meme_radar.scanner import scan_once
 from meme_radar.modules.performance import PerformanceStore, RecommendationSnapshot
+from meme_radar.scanner import scan_once
 
 app = FastAPI(title="Meme Radar AI", docs_url=None, redoc_url=None)
 _basic = HTTPBasic(auto_error=False)
@@ -31,6 +31,8 @@ def require_dashboard_password(credentials: Annotated[HTTPBasicCredentials | Non
             headers={"WWW-Authenticate": "Basic"},
         )
     return True
+
+
 _scan_lock = Lock()
 _cached_scan: dict | None = None
 _cached_at = 0.0
@@ -90,7 +92,12 @@ def scan(_authenticated: bool = Depends(require_dashboard_password)) -> dict:
         if _cached_scan is not None and now - _cached_at < CACHE_SECONDS:
             return _cached_scan
         _cached_scan = scan_once()
-        _record_scan_recommendations(_cached_scan)
+        try:
+            _record_scan_recommendations(_cached_scan)
+        except Exception:  # noqa: BLE001 - history storage must not hide market scan results
+            _cached_scan.setdefault("warnings", []).append(
+                "Recommendation history could not be saved; export/restore storage status must be checked"
+            )
         _cached_at = monotonic()
         return _cached_scan
     except Exception as exc:
@@ -112,8 +119,8 @@ def recommendations(_authenticated: bool = Depends(require_dashboard_password)) 
     return {"count": len(items), "items": items, "storage": "local_sqlite_exportable"}
 
 
-@app.get("/api/recommendations/export.csv", response_class=PlainTextResponse)
-def export_recommendations(_authenticated: bool = Depends(require_dashboard_password)) -> str:
+@app.get("/api/recommendations/export.csv")
+def export_recommendations(_authenticated: bool = Depends(require_dashboard_password)) -> Response:
     """Download a portable CSV backup before a free instance is restarted."""
     items = _performance_store().list_recommendations(limit=1000)
     output = io.StringIO(newline="")
@@ -123,4 +130,8 @@ def export_recommendations(_authenticated: bool = Depends(require_dashboard_pass
     writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
     writer.writeheader()
     writer.writerows(items)
-    return output.getvalue()
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="meme-radar-recommendations.csv"'},
+    )
