@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from math import isfinite
 from typing import Any
 
 from meme_radar.contracts import CONTRACT_VERSION, ModuleResult
@@ -16,12 +17,12 @@ REQUIRED = (
 
 def _finite_number(value: Any, key: str) -> float:
     if isinstance(value, bool):
-        raise ValueError(f"{key} must be numeric")
+        raise TypeError(f"{key} must be numeric")
     try:
         number = float(value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{key} must be numeric") from exc
-    if number < 0 or number == float("inf") or number != number:
+    if number < 0 or not isfinite(number):
         raise ValueError(f"{key} must be finite and non-negative")
     return number
 
