@@ -45,3 +45,7 @@ No wallet connection, private-key storage, transaction signing, order execution,
 - Without `DATABASE_URL`, the app uses local SQLite. On ephemeral hosts, this history can be lost after restarts or deploys.
 - Neon Free is an optional $0/month PostgreSQL option with published compute, storage and transfer quotas; compute scales to zero after inactivity. It is suitable for a low-cost prototype, not a production uptime/backup guarantee.
 - Scheduled scans require a reachable deployed app and configured scheduler secrets. No database or Render service is provisioned by this repository change.
+
+- Hourly GitHub Actions scheduling is optional and remains inactive until `MEME_RADAR_URL` and `MEME_RADAR_PASSWORD` secrets are configured. It invokes only the authenticated read-only scan endpoint.
+- Performance observations use a fresh watchlist quote when available; otherwise, due historical recommendations are refreshed by token address via DexScreener. Missing or stale quotes are not recorded as valid observations.
+- Checkpoint reports include the actual elapsed seconds so a late observation is not presented as an exact 1h/24h/7d/30d timestamp.
