@@ -107,7 +107,8 @@ def test_supports_token_2022_and_marks_undecoded_extensions_unknown():
     assert item["token_program"] == TOKEN_2022_PROGRAM_ID
     assert item["token_2022_extensions_present"] is True
     assert item["token_2022_extensions_reviewed"] is False
-    assert any("extensions were detected but not decoded" in warning for warning in result.warnings)
+    assert item["token_2022_extension_report"]["unknown_extension_types"] == []
+    assert any("Sensitive Token-2022 extensions require simulation" in warning for warning in result.warnings)
 
 
 def test_supports_token_2022_mint_without_extension_tlv():
