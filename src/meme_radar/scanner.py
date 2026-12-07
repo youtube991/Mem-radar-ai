@@ -13,6 +13,7 @@ from meme_radar.providers.fourmeme import fetch_token_page
 from meme_radar.providers.geckoterminal import fetch_new_pools
 from meme_radar.providers.jupiter import fetch_recent_tokens
 from meme_radar.providers.pumpfun_rpc import fetch_recent_creations
+from meme_radar.providers.pumpfun_stream_store import fetch_stored_launches
 from meme_radar.providers.solana_token_risk import inspect_solana_token
 
 
@@ -99,6 +100,7 @@ def scan_once(
     """Query read-only sources concurrently and return a discovery feed plus qualified ranks."""
     if not 1 <= limit_per_provider <= 100:
         raise ValueError("limit_per_provider must be between 1 and 100")
+    use_live_risk_provider = providers is None
     if providers is None:
         providers = {
             "gecko_solana": lambda: fetch_new_pools("solana", limit_per_provider),
@@ -108,6 +110,7 @@ def scan_once(
             "jupiter": fetch_recent_tokens,
             "fourmeme": lambda: fetch_token_page(page_size=limit_per_provider),
             "pumpfun_rpc": lambda: fetch_recent_creations(limit=min(limit_per_provider, 5)),
+            "pumpfun_stream_store": fetch_stored_launches,
         }
     provider_status: dict[str, dict[str, Any]] = {}
     records: dict[tuple[str, str], dict[str, Any]] = {}
@@ -144,7 +147,7 @@ def scan_once(
     solana_records = [
         record for record in records.values()
         if str(record.get("chain", "")).lower() == "solana" and record.get("address")
-    ][:10]
+    ][:10] if use_live_risk_provider else []
     risk_ok = 0
     risk_errors = 0
     with ThreadPoolExecutor(max_workers=2) as pool:
