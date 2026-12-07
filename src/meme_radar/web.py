@@ -67,6 +67,14 @@ def require_dashboard_password(credentials: Annotated[HTTPBasicCredentials | Non
             detail="Authentication required",
             headers={"WWW-Authenticate": "Basic"},
         )
+    if (
+        os.getenv("APP_ENV", "development").lower() == "production"
+        and not os.getenv("DATABASE_URL")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="DATABASE_URL must be configured for durable production history",
+        )
     return True
 
 
